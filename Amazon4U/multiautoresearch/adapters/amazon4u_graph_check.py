@@ -3,14 +3,17 @@
 The profiling adapter's push, bounded polling, dataset privacy check and download are
 reused unchanged (`amazon4u_profile.launch`), as the training adapter does. What differs:
 
-- **A fixed 4-run plan** (`plan()`): KG + GNN on `kg_v2_c` and on `no_metadata`, in both
-  feedback conditions, learning rate 0.001, seed 42. No other run can be bundled.
-- **Graph facts travel inside the private kernel.** The `kg_v2_c` bundles carry the staged
-  graph facts table (about 0.5 MB) next to the sources, pinned by its manifest SHA-256, so
-  the runs use the existing private profiling dataset unchanged and no new dataset is
-  uploaded.
+- **A fixed 4-run plan** (`plan()`): KG + GNN on `no_metadata` (runs 3, 4) and on
+  `kg_v2_c` (runs 5, 6), in both feedback conditions, learning rate 0.001, seed 42. No
+  other run can be bundled. Runs 1 and 2 were the first `kg_v2_c` bundles; they packed the
+  graph facts into a 1.21 MB kernel that Kaggle refused, and runs 5 and 6 replace them.
+- **Graph facts come from their own private dataset** (`FACTS_DATASET`), an extra bundle
+  dataset next to the unchanged private profiling dataset. The kernel finds the one
+  mounted directory whose graph facts manifest has the pinned SHA-256, and the runner
+  checks the table against it. The profiling launch checks both datasets are ready and
+  private before any push.
 - **Approval** is one user approval bound to the plan digest, the source bundle digest,
-  the dataset, the graph facts manifest and the GPU cap.
+  both datasets, the graph facts manifest and the GPU cap.
 - **Ledger** in `data/reports/kg-gnn-graph-check-v1/runs/`, capped at 4 bookings. A run
   books its worst case until collected, then counts its runner time plus overhead.
 - **Collection** keeps `result.json` (with per-user validation NDCG@10) and the log. The
@@ -19,7 +22,11 @@ reused unchanged (`amazon4u_profile.launch`), as the training adapter does. What
 Usage:
   python -m multiautoresearch.adapters.amazon4u_graph_check plan --manifest-sha256 <sha> \\
       --facts-sha256 <sha>
-  python -m multiautoresearch.adapters.amazon4u_graph_check bundle --run 1 \\
+  python -m multiautoresearch.adapters.amazon4u_graph_check facts-upload-dir --facts <dir> \\
+      --facts-sha256 <sha> --out <fresh dir>
+  python -m multiautoresearch.adapters.amazon4u_profile create-dataset --dir <upload dir> \\
+      --kaggle <kaggle executable>
+  python -m multiautoresearch.adapters.amazon4u_graph_check bundle --run 5 \\
       --dataset-ref <owner/slug> --manifest-sha256 <sha> --facts <dir> --facts-sha256 <sha> --out <fresh dir>
   python -m multiautoresearch.adapters.amazon4u_graph_check launch --bundle <dir> \\
       --approval <file> --kaggle <kaggle executable>
@@ -34,6 +41,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -42,8 +50,8 @@ from pathlib import Path
 from multiautoresearch.adapters.amazon4u import Amazon4UError, atomic_move_no_replace
 from multiautoresearch.adapters.amazon4u_gpu import ACCELERATOR, LOG_NAME, OWNER, _canonical, _git_state, \
     _read_regular, _sha256
-from multiautoresearch.adapters.amazon4u_profile import SCHEMA_BUNDLE, KaggleDatasetCli, _SHA, _SLUG, \
-    bundle_sources, launch as profile_launch, load_bundle
+from multiautoresearch.adapters.amazon4u_profile import KAGGLE_METADATA_NAME, SCHEMA_BUNDLE, KaggleDatasetCli, \
+    _SHA, _SLUG, bundle_sources, launch as profile_launch, load_bundle
 from multiautoresearch.adapters.amazon4u_training import BOOKING_SECONDS, DEADLINE_MARGIN_SECONDS, \
     SESSION_OVERHEAD_SECONDS, training_ledger
 from scripts import graph_check_run, graph_facts
@@ -54,11 +62,13 @@ from scripts.profiling_data import MANIFEST_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / 'data/reports/kg-gnn-graph-check-v1/runs'
-SCHEMA_PLAN = 'amazon4u-graph-check-plan-v1'
-SCHEMA_APPROVAL = 'amazon4u-graph-check-approval-v1'
+SCHEMA_PLAN = 'amazon4u-graph-check-plan-v2'
+SCHEMA_APPROVAL = 'amazon4u-graph-check-approval-v2'
 SCHEMA_RECORD = 'amazon4u-graph-check-record-v1'
-RUNS = {1: ('kg_v2_c', 'all_ratings'), 2: ('kg_v2_c', 'rating_ge_4'),
-        3: ('no_metadata', 'all_ratings'), 4: ('no_metadata', 'rating_ge_4')}
+RUNS = {3: ('no_metadata', 'all_ratings'), 4: ('no_metadata', 'rating_ge_4'),
+        5: ('kg_v2_c', 'all_ratings'), 6: ('kg_v2_c', 'rating_ge_4')}
+REPLACED = {1: 5, 2: 6}
+FACTS_DATASET = f'{OWNER}/amazon4u-mi-graph-facts'
 LEARNING_RATE, SEED = 0.001, 42
 BOOKING = BOOKING_SECONDS[HETERO]
 CAP_GPU_SECONDS = len(RUNS) * BOOKING
@@ -66,7 +76,8 @@ RESULT_NAME = 'result.json'
 MAX_RESULT_BYTES = 64 * 1024 * 1024
 MAX_OUTPUT_BYTES = 128 * 1024 * 1024
 APPROVAL_KEYS = {'schema_version', 'plan_sha256', 'source_bundle_sha256', 'dataset_ref',
-                 'dataset_manifest_sha256', 'graph_facts_manifest_sha256', 'cap_gpu_seconds',
+                 'dataset_manifest_sha256', 'graph_facts_dataset_ref', 'graph_facts_manifest_sha256',
+                 'cap_gpu_seconds',
                  'approved_by', 'approved_on', 'statement'}
 
 KERNEL = '''"""Amazon4U KG + GNN graph check run {run}. Generated by amazon4u_graph_check.py; do not edit."""
@@ -81,8 +92,8 @@ import tempfile
 from pathlib import Path
 
 SOURCES = json.loads({sources!r})
-FACTS = json.loads({facts!r})
 MANIFEST_SHA256 = "{manifest_sha}"
+FACTS_SHA256 = "{facts_sha}"
 RUNNER_TIMEOUT_SECONDS = {runner_timeout}
 RUN_ARGS = {run_args}
 
@@ -98,24 +109,21 @@ def unpack(files, root):
             f.write(data)
 
 
-def find_dataset(base):
-    found = [p.parent for p in base.rglob("{manifest_name}")
-             if hashlib.sha256(p.read_bytes()).hexdigest() == MANIFEST_SHA256]
+def find_dataset(base, manifest_name, sha256):
+    found = [p.parent for p in base.rglob(manifest_name) if hashlib.sha256(p.read_bytes()).hexdigest() == sha256]
     if len(found) != 1:
-        raise SystemExit(f"expected one dataset with the pinned manifest; found {{len(found)}}")
+        raise SystemExit(f"expected one dataset with the pinned {{manifest_name}}; found {{len(found)}}")
     return found[0]
 
 
 def main(device="cuda:0", accelerator="gpu", out=Path("/kaggle/working"), inputs=Path("/kaggle/input")):
-    # Sources and facts go outside /kaggle/working, so the collected output holds only the result.
+    # Sources go outside /kaggle/working, so the collected output holds only the result.
     root = Path(tempfile.mkdtemp(prefix="amazon4u-src-"))
     unpack(SOURCES, root)
     args = list(RUN_ARGS)
-    if FACTS:
-        facts = Path(tempfile.mkdtemp(prefix="amazon4u-facts-"))
-        unpack(FACTS, facts)
-        args += ["--facts", str(facts)]
-    data = find_dataset(inputs)
+    if FACTS_SHA256:
+        args += ["--facts", str(find_dataset(inputs, "{facts_manifest_name}", FACTS_SHA256))]
+    data = find_dataset(inputs, "{manifest_name}", MANIFEST_SHA256)
     env = {{**os.environ, "CUDA_VISIBLE_DEVICES": "0", "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
            "PYTHONDONTWRITEBYTECODE": "1"}}
     code = subprocess.run(
@@ -134,6 +142,8 @@ if __name__ == "__main__":
 
 def run_spec(run, manifest_sha256, facts_sha256):
     """The runner's `spec` for planned run `run`; refuses any run outside the plan."""
+    if run in REPLACED:
+        raise Amazon4UError(f'run {run} was refused by Kaggle as a packed kernel; run {REPLACED[run]} replaces it')
     if run not in RUNS:
         raise Amazon4UError(f'run must be one of {sorted(RUNS)}')
     graph, condition = RUNS[run]
@@ -146,7 +156,8 @@ def plan(manifest_sha256, facts_sha256):
     return {'schema_version': SCHEMA_PLAN, 'documentation': 'docs/kg-gnn-graph-check-plan.md',
             'category': 'Musical_Instruments', 'split': 'validation',
             'runs': {str(r): run_spec(r, manifest_sha256, facts_sha256) for r in RUNS},
-            'booking_seconds': BOOKING, 'cap_gpu_seconds': CAP_GPU_SECONDS}
+            'replaced_runs': {str(old): new for old, new in REPLACED.items()},
+            'graph_facts_dataset_ref': FACTS_DATASET, 'booking_seconds': BOOKING, 'cap_gpu_seconds': CAP_GPU_SECONDS}
 
 
 def plan_sha256(manifest_sha256, facts_sha256):
@@ -158,6 +169,23 @@ def _packed(files):
             for rel, data in files.items()}
 
 
+def build_facts_upload_dir(facts_dir, facts_sha256, out_dir):
+    """Copy the verified graph facts and add Kaggle's dataset-metadata.json (private)."""
+    graph_facts.load(facts_dir, facts_sha256)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(mode=0o700)
+    for name in (graph_facts.TABLE, graph_facts.MANIFEST):
+        shutil.copyfile(Path(facts_dir) / name, out_dir / name)
+    slug = FACTS_DATASET.split('/')[1]
+    metadata = {'title': slug, 'id': FACTS_DATASET, 'isPrivate': True, 'licenses': [{'name': 'unknown'}],
+                'description': 'Amazon4U Musical_Instruments KG-v2 + C graph facts for KG + GNN: brand, '
+                               'attribute and instrument-family rows for training products only. Private. '
+                               'No test split.'}
+    (out_dir / KAGGLE_METADATA_NAME).write_bytes(_canonical(metadata))
+    graph_facts.load(out_dir, facts_sha256)
+    return FACTS_DATASET
+
+
 def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out_dir, *, root=ROOT):
     for sha in (manifest_sha256, facts_sha256):
         if not _SHA.fullmatch(sha):
@@ -166,10 +194,9 @@ def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out
     if owner != OWNER or not _SLUG.fullmatch(dslug):
         raise Amazon4UError(f'dataset must be {OWNER}/<slug>')
     spec = run_spec(run, manifest_sha256, facts_sha256)
-    facts = {}
-    if spec['graph'] == 'kg_v2_c':
+    with_facts = spec['graph'] == 'kg_v2_c'
+    if with_facts:
         graph_facts.load(facts_dir, facts_sha256)
-        facts = {n: (Path(facts_dir) / n).read_bytes() for n in (graph_facts.TABLE, graph_facts.MANIFEST)}
     sources = bundle_sources(root)
     with tempfile.TemporaryDirectory() as tmp:
         for rel, data in sources.items():
@@ -181,29 +208,32 @@ def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out
     run_args = ['--graph', spec['graph'], '--condition', spec['condition'],
                 '--learning-rate', repr(LEARNING_RATE), '--seed', str(SEED),
                 '--runner-seconds', str(BOOKING - DEADLINE_MARGIN_SECONDS)]
-    if facts:
+    if with_facts:
         run_args += ['--facts-sha256', facts_sha256]
     kernel = KERNEL.format(run=run, sources=json.dumps(_packed(sources), sort_keys=True),
-                           facts=json.dumps(_packed(facts), sort_keys=True), manifest_sha=manifest_sha256,
+                           manifest_sha=manifest_sha256, facts_sha=facts_sha256 if with_facts else '',
                            runner_timeout=BOOKING - DEADLINE_MARGIN_SECONDS // 2, manifest_name=MANIFEST_NAME,
-                           result=RESULT_NAME, run_args=json.dumps(run_args)).encode()
+                           facts_manifest_name=graph_facts.MANIFEST, result=RESULT_NAME,
+                           run_args=json.dumps(run_args)).encode()
     metadata = _canonical({
         'id': f'{OWNER}/{slug}', 'title': slug, 'code_file': 'kernel.py', 'language': 'python',
         'kernel_type': 'script', 'is_private': True, 'enable_gpu': True, 'enable_tpu': False,
-        'enable_internet': False, 'dataset_sources': [dataset_ref], 'competition_sources': [],
+        'enable_internet': False, 'dataset_sources': [dataset_ref, *([FACTS_DATASET] if with_facts else [])],
+        'competition_sources': [],
         'kernel_sources': [], 'model_sources': [],
     })
     manifest = {
         'schema_version': SCHEMA_BUNDLE, 'purpose': 'kg_gnn_graph_check_v1', 'run': run,
         'kernel_ref': f'{OWNER}/{slug}', 'dataset_ref': dataset_ref, 'dataset_manifest_sha256': manifest_sha256,
+        'extra_dataset_refs': [FACTS_DATASET] if with_facts else [],
         'graph_facts_manifest_sha256': facts_sha256, 'accelerator': ACCELERATOR, 'timeout_seconds': BOOKING,
-        'max_runs': len(RUNS), 'max_total_gpu_seconds': CAP_GPU_SECONDS, 'max_output_bytes': MAX_OUTPUT_BYTES,
+        'max_runs': max(RUNS), 'max_total_gpu_seconds': CAP_GPU_SECONDS, 'max_output_bytes': MAX_OUTPUT_BYTES,
         'spec': spec, 'source_bundle_sha256': source_digest, 'plan_sha256': plan_sha256(manifest_sha256, facts_sha256),
         'run_binding': {'bundle_sha256': source_digest,
                         'run_spec_sha256': hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()},
         'kernel_sha256': _sha256(kernel), 'metadata_sha256': _sha256(metadata),
         'files': {rel: {'sha256': _sha256(data), 'size_bytes': len(data)}
-                  for rel, data in sorted({**sources, **{f'facts/{n}': d for n, d in facts.items()}}.items())},
+                  for rel, data in sorted(sources.items())},
         'git': _git_state(root),
     }
     out_dir = Path(out_dir)
@@ -221,6 +251,8 @@ def approve(approval, manifest, manifest_sha):
     if manifest['spec'] != run_spec(manifest['run'], manifest['dataset_manifest_sha256'],
                                     manifest['graph_facts_manifest_sha256']):
         raise Amazon4UError('bundle spec is not the planned run')
+    if manifest['extra_dataset_refs'] != ([FACTS_DATASET] if manifest['spec']['graph'] == 'kg_v2_c' else []):
+        raise Amazon4UError('bundle graph facts dataset is not the planned one')
     if type(approval) is not dict or set(approval) != APPROVAL_KEYS \
             or approval['schema_version'] != SCHEMA_APPROVAL or approval['approved_by'] != 'user':
         raise Amazon4UError('approval must be a user graph check approval')
@@ -228,6 +260,7 @@ def approve(approval, manifest, manifest_sha):
                       ('source_bundle_sha256', manifest['source_bundle_sha256']),
                       ('dataset_ref', manifest['dataset_ref']),
                       ('dataset_manifest_sha256', manifest['dataset_manifest_sha256']),
+                      ('graph_facts_dataset_ref', FACTS_DATASET),
                       ('graph_facts_manifest_sha256', manifest['graph_facts_manifest_sha256']),
                       ('cap_gpu_seconds', CAP_GPU_SECONDS)):
         if approval[key] != want:
@@ -312,6 +345,9 @@ def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS, *
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='amazon4u_graph_check')
     sub = parser.add_subparsers(dest='command', required=True)
+    fu = sub.add_parser('facts-upload-dir')
+    for name in ('--facts', '--facts-sha256', '--out'):
+        fu.add_argument(name, required=True)
     pl = sub.add_parser('plan')
     for name in ('--manifest-sha256', '--facts-sha256'):
         pl.add_argument(name, required=True)
@@ -324,6 +360,9 @@ def main(argv=None):
         lp.add_argument(name, required=True)
     lp.add_argument('--reports', default=str(REPORTS))
     args = parser.parse_args(argv)
+    if args.command == 'facts-upload-dir':
+        print(build_facts_upload_dir(args.facts, args.facts_sha256, args.out))
+        return 0
     if args.command == 'plan':
         print(json.dumps({'plan': plan(args.manifest_sha256, args.facts_sha256),
                           'plan_sha256': plan_sha256(args.manifest_sha256, args.facts_sha256)}, indent=2))

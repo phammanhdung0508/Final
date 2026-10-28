@@ -264,9 +264,9 @@ def load_bundle(bundle_dir):
     meta = json.loads((bundle_dir / 'kernel-metadata.json').read_bytes())
     if (meta['id'] != manifest['kernel_ref'] or meta['is_private'] is not True
             or meta['enable_gpu'] is not True or meta['enable_internet'] is not False
-            or meta['dataset_sources'] != [manifest['dataset_ref']]):
+            or meta['dataset_sources'] != [manifest['dataset_ref'], *manifest.get('extra_dataset_refs', [])]):
         raise Amazon4UError('kernel metadata must be private, GPU-enabled, offline and use '
-                            'only the bundle dataset')
+                            'only the bundle datasets')
     return manifest, _sha256(raw)
 
 
@@ -375,10 +375,12 @@ def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
                             f'exceeds {manifest["max_total_gpu_seconds"]} s; launch refused')
     transport.require_cli_version()
     privacy = datasets.require_ready_and_private(manifest['dataset_ref'])
+    extra = {r: datasets.require_ready_and_private(r) for r in manifest.get('extra_dataset_refs', [])}
     fields = {'run': run, 'kernel_ref': ref, 'bundle_manifest_sha256': manifest_sha,
               'dataset_ref': manifest['dataset_ref'],
               'dataset_manifest_sha256': manifest['dataset_manifest_sha256'],
-              'dataset_check': privacy, 'approval_sha256': _sha256(approval_raw),
+              'dataset_check': privacy, **({'extra_dataset_checks': extra} if extra else {}),
+              'approval_sha256': _sha256(approval_raw),
               'booked_gpu_seconds': manifest['timeout_seconds'],
               'gpu_seconds_booked_before': booked}
     _write_once(reports / f'run-{run}.reserved.json', fields)
