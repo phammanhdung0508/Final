@@ -1,5 +1,7 @@
 # Evaluator integration recovery authorization
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 ## Agreed scope (user: "ok, i agree. please continue")
 
 Pi may delegate a focused recovery of evaluator integration, correcting the

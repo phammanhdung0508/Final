@@ -1,5 +1,7 @@
 # Runtime-separated evaluator verification
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 Status: prospectively authorized under the standing user approval in
 `delegation-and-execution.md`; user subsequently said "ok, please proceed".
 This is bounded, read-only verification of the preserved evaluator artifact,

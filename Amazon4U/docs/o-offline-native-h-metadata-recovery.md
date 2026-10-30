@@ -1,5 +1,7 @@
 # Autonomous bounded O metadata recovery
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 User directs Pi to decide/manage O-OFFLINE blockers without repeatedly escalating ordinary decisions to the user. Exact authority and phase records: `../data/reports/o-offline-native-h-metadata-v1/approval.txt` and `authority-and-plan.json`. This does not waive independent acceptance, frozen contracts, project isolation or material execution/resource gates.
 
 Pi selects ONE exceptional native source-only invocation, <=30 minutes, max_revisions0, to correct O's canonical H run-envelope and authorization ownership/fixtures. This is actual native 12 if launched, not a reset/reopen of the prior 11. Complete frozen H `check_envelope`, `validate_run_spec`, `execute_fixture` and all relevant callers are supplied; the previous handoff omitted validators. The first three-fix SDK preview is the preserved restoration base. The later metadata SDK attempt failed HTTP 200/terminalerror/0 patch after 99097ms; O SDK counts 5 API/3 H TTP remain consumed. No new SDK request or automatic native retry.

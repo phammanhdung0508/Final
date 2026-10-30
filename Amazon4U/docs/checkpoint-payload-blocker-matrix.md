@@ -1,5 +1,7 @@
 # D2 detailed part-level blocker matrix
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 **Preparation artifact, not implementation acceptance or execution authority.** Current task `6efb0ae5-6a62-4376-91e9-7b358c51013f` remains ESCALATE at 1/1. No Worker or candidate tests were run for this preparation. All proposed reproductions below are **unexecuted** unless explicitly marked historical.
 
 ## Pinned inputs and interpretation

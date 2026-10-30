@@ -1,5 +1,7 @@
 # Archived worktrees
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: implemented 2026-10-24 on explicit user approval of Git-based archiving.
 Decision: finished isolated checkouts under `Amazon4U/.worktrees/` are archived into the
 main Git repository instead of being kept as live folders. Reason: 43 folders (2.9 GB)

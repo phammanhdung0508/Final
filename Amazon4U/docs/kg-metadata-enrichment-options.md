@@ -1,5 +1,7 @@
 # KG metadata enrichment options
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **PROPOSED, not approved (2026-10-27).** Recorded at the user's request ("Please
 note down my 3 question about extract facts from free text using LLM as a option to
 increate metadata"). This note changes no frozen rule and authorizes no build, run, package

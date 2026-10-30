@@ -1,5 +1,7 @@
 # O-OFFLINE, approved new corrective task after native 6
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Execution outcome, ESCALATE/task_only, not accepted
 
 Native task `f8e7a07e-1765-43c3-8c3b-6dcb9eec22a2` consumed its sole 30 min

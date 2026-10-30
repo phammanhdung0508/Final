@@ -1,5 +1,7 @@
 # User-approved single collection repair continuation
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 User: **"do so, dont stop ask me again. i want final result"**, approving one additional narrowly scoped native Worker<=30min/no retry, independent review and SOURCE, then existing O slot only if gates pass. Exact approval/budgets/scope in `../data/reports/o-offline-collection-final-repair-v1/authority-and-plan.json`;detailed implementation brief `task.txt`. This is explicit exceptional **native 15**, not reopening/reassessing/replacing oldtask5c671b00 or resetting 14 actual/SDK5API3HTTP/full 4. All old reports/terminal decisions/criteria/failed timestamp comparisons stay immutable. No SDK or automatic revision.
 
 Fix actual call/precondition/assertion mismatches, remaining strict independent H metadata/report checks and inaccurate documentation, in only O core/dependent two O tests/Odoc after exact 7 file restoration. Preserve 501 IDs/all 31 Python/H6/science/D1-D3/prior source/context/cache fixes; runner, exports, kernel byte-identical. Worker strictly source-only, no tests/imports/render/probes/network/credentials/H/numeric/native/race/unsafeIO/subagents/explicitexternal scratch/Git commands.

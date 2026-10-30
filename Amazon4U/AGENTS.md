@@ -40,7 +40,10 @@ Keep this section short and edit it in place. Record phase results in
   not run (`data/reports/training-mi-v1/`, README "Research questions").
 - KG-only graph enrichment on validation: `docs/kg-v2-enrichment-plan.md` (attempts A to C,
   C is the last). Next, agreed 2026-10-28: KG + GNN on the improved graph plus a
-  no-metadata control, `docs/kg-gnn-graph-check-plan.md`. Its upload and GPU runs still need
+  no-metadata control, `docs/kg-gnn-graph-check-plan.md`, done: no clear gain, no-facts
+  about 14% worse. Research questions agreed 2026-10-30 (`docs/research-questions.md`,
+  not frozen). The KG methods use the extended graph (KG-v2 + C), replacing KG-v1 as the
+  research KG (user, 2026-10-30). Retraining it and the no-facts control needs a plan and
   approval.
 - Still requires explicit approval: live Kaggle or GPU jobs, real-data training,
   profiling, comparative or final-test runs, held-out evaluation, production

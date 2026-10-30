@@ -1,5 +1,7 @@
 # H-REF bounded implementation authority
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`training-harness.md`](training-harness.md) and [`training-harness-device-transition.md`](training-harness-device-transition.md). See the [docs index](README.md).
+
 ## Latest final Pi deliverable acceptance, ACCEPT/task_only
 
 Explicit user governance amendment: Pi is final Amazon4U deliverable acceptance authority;

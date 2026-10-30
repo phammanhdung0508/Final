@@ -1,5 +1,7 @@
 # Musical_Instruments profiling plan
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`musical-instruments-profiling-report.md`](musical-instruments-profiling-report.md). See the [docs index](README.md).
+
 Status: **AGREED (user, 2026-10-25); implementation started.** Decisions 1 to 7, the
 5.1 and 5.2 additions, the threshold and the preflight limits are agreed. Each live
 profiling run still needs its own approval, bound to a built bundle, as GPU-READY runs

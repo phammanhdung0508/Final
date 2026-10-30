@@ -1,5 +1,7 @@
 # Phase-2 run plan (phase 1, deliverable 5)
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`gpu-ready-design.md`](gpu-ready-design.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Status: **AGREED (user, 2026-10-24), not started.** The budget and G4 are agreed.
 Runs start after the local CPU work passes and Kaggle access is verified. Nothing here
 runs now.

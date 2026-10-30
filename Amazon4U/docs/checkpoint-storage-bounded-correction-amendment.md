@@ -1,5 +1,7 @@
 # D3 bounded correction amendment v1
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 Status: **user-approved**, following the final D3 ESCALATE. Same substantive D3 deliverable and original IO1-IO8; no task replacement, budget reset, controller or race-condition research project.
 
 Exact authority: `data/reports/checkpoint-storage-implementation/bounded-correction-amendment-v1/authority.txt`. Operative plan and Pi-verified baseline hashes are in that directory.

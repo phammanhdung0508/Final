@@ -1,5 +1,7 @@
 # O-OFFLINE final native correction round, prospective microcheck amendment
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Current outcome, ESCALATE #3, not accepted
 
 Task43210e69-369d-4819-9be9-ae1b9f8a84ed revision 1 is terminal ESCALATE/task_only;

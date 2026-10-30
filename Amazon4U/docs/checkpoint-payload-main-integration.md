@@ -1,5 +1,7 @@
 # D2 main integration, separately authorized
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 The user explicitly requested **"please proceed with D2 main integration"** after
 whole-D2 task-only acceptance. This authorizes Pi's mechanical byte-identical transfer
 of the accepted source, tests and documentation, a fresh main baseline and full

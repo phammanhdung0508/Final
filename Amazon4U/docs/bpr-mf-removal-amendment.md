@@ -1,5 +1,7 @@
 # User-approved removal of BPR-MF
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **ACCEPT, task_only, user-authorized Pi-direct metadata cleanup**.
 Deployment: **NOT_AUTHORIZED**. No agy task was launched.
 User explicitly confirmed: "remove BPR-MF entirely." This follows discussion of

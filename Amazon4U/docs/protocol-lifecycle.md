@@ -1,5 +1,7 @@
 # Protocol version, lifecycle and authorization
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Current record, implementation and regression verification
 
 - Protocol: **`amazon4u-protocol-v2.0.0`**, following the user-approved

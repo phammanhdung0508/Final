@@ -1,5 +1,7 @@
 # Existing H-REF, bounded CPU reference correction
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Status and authority
 
 This is an additive implementation candidate and targeted correction, not an

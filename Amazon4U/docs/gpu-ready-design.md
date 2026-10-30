@@ -1,5 +1,7 @@
 # GPU-READY design note (phase 1, deliverable 2)
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **AGREED (user, 2026-10-24); implemented, and GPU-READY accepted by the user on
 2026-10-25** (see [`gpu-ready-traceability.md`](gpu-ready-traceability.md)). EX01, option C, the new
 names and the GR06 checkpoint design are agreed. Heterogeneous aggregation uses full

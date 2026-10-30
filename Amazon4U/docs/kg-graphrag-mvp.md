@@ -1,5 +1,44 @@
 # KG-Only + Neo4j + GraphRAG MVP
 
+## Current decision. LLM removal withdrawn and paused
+
+The user said "undo. let me think agian". The pending LLM removal is cancelled.
+No application or test code had changed, so no code rollback was needed. Existing
+optional LLM code remains. Whether it belongs in the final application is undecided.
+The proposed removal tests are withdrawn, not approved. No further implementation,
+installation, test run or live provider call is authorized by this pause.
+
+[Current decision record](../configs/kg-neo4j-application-scope.json).
+[Undo receipt](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/llm-decision-pause-v1/review.json).
+Both discussion decisions and the before-undo notes are preserved. Previous test
+results, budgets and unresolved checks remain unchanged. Overall stays ESCALATE and
+deployment NOT_AUTHORIZED. The historical removal proposal is not the current plan.
+
+[Architecture explanation and two proposed designs](kg-neo4j-retrieval-architecture-proposal.md)
+show how KG-Only ranking, Neo4j and graph retrieval can fit together. This is a
+proposal only. It does not resume LLM work, change the scoring method or authorize
+implementation, new relationships, tests or live connections.
+
+## Latest separate verification results
+
+The current isolated feature/reference suite passed all **115 tests** under the newly
+approved 2 GiB address-space envelope. A matched historical replay reproduced the
+segfault at 512 MiB while the 2 GiB control passed all 103 historical tests. The low
+run came within 128 KiB of its virtual-memory ceiling with about 81 MiB resident
+memory. This strongly implicates the cap, but the exact native allocation and fault
+stack remain unresolved. No application code or production limit changed.
+
+Actual Neo4j, provider and full-data checks remain **BLOCKED**, not passed by mocks.
+Only full-data manifest/file-size preparation occurred. Overall decision remains
+**ESCALATE**. End-to-end MVP acceptance is not granted. Deployment is
+**NOT_AUTHORIZED**. All three new local test starts are consumed, with no retry.
+
+[Separate check reports](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/checks-1-to-5-v1/report.md).
+[Current decision](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/checks-1-to-5-v1/review.json).
+[Active trail](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/checks-1-to-5-v1/decisions.tsv)
+retains the entire previous diagnostic trail as a byte-identical prefix. Sections
+below preserve earlier phase context and do not override this latest result.
+
 ## Authority and boundaries
 
 User request: “Can you implement end-to-end proposed plan?”
@@ -173,3 +212,78 @@ Deployment remains **NOT_AUTHORIZED**. Consider findings were not expanded into 
 [Active correction trail](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/tdd-act-on-v1/decisions.tsv)
 preserves the entire previous review trail as an immutable prefix. Earlier reviews
 and criteria are not rewritten; these results describe a newly authorized correction.
+
+## Act On 3 diagnostic authority
+
+The user approved the proposed diagnostic with "please do so". Authorize exactly
+one fresh CPU-only synthetic child under 60 wall seconds, 2 GiB address space,
+512 MiB monitored RSS, 8 MiB per stream and 32 MiB monitored scratch. No retry,
+implementation fix, installation, service connection, real-data use, main integration
+or deployment follows from this approval.
+
+The diagnostic replays failed attempt 03's exact twelve source/test files in a
+read-only historical snapshot. Every byte matches that attempt's SHA inventory.
+It does not roll back the current corrected implementation. The same two discovery
+patterns contain 103 historical tests. Added observations are fault traces, per-test
+memory and sampled parent resource counters. Historical runtime binary/dependency
+equivalence is unverified. A historical-source PASS alone cannot establish the
+original crash cause, validate the current suite or authorize an end-to-end MVP.
+
+[Diagnostic plan](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/act-on3-diagnostic-v1/plan.md).
+[One-child preflight](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/act-on3-diagnostic-v1/pre-execution-review.json).
+
+### Diagnostic observation
+
+The one historical-source replay passed **103 tests**, zero failures/errors/skips,
+with clean guards and empty scratch. Peak virtual address space was 760,233,984 bytes
+or about 725 MiB. Peak resident memory was 84,795,392 bytes or about 81 MiB. The former
+exceeds the old 512 MiB address-space ceiling; the latter stays below the approved
+512 MiB monitored-RSS allowance. Virtual reservations are not resident dataset RAM.
+
+The first recorded old-limit crossing occurs during the first Parquet fixture test.
+The formerly crashing forged-path case also completes. This supports a native-runtime
+virtual-address-limit interaction as a leading hypothesis, not a proven explanation
+of the old segfaults. Source bytes are exact; runtime equivalence and the precise
+native allocation/fault site remain unverified. No current implementation change or
+permanent resource-limit amendment was made.
+
+The diagnostic allocation is consumed. **Act On 3 remains open and overall status
+remains ESCALATE. Deployment remains NOT_AUTHORIZED.** This is not a current combined
+suite result, a real Neo4j/provider validation or a full-data feasibility result.
+The next discriminating check would repeat this frozen source and instrumentation
+under the original 512 MiB address-space limit. That is a new run requiring separate
+approval. No retry or current-suite run is automatically released.
+
+[Diagnostic report](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/act-on3-diagnostic-v1/report.md).
+[Result analysis](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/act-on3-diagnostic-v1/result-analysis.json).
+[Diagnostic decision](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/act-on3-diagnostic-v1/review.json).
+[Active diagnostic trail](../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/act-on3-diagnostic-v1/decisions.tsv)
+preserves the complete previous correction trail as an immutable prefix. No prior
+source, report, criterion, failure or consumed allocation is rewritten.
+
+## Separate checks 1 to 5
+
+The user approved "ok, then help me checks them from 1 - 5" after the explicit
+three-run proposal. The new allocation is two matched historical103 replays at
+512MiB and2GiB address space, followed by one current115 combined-suite run at2GiB.
+Each has60wall seconds,512MiB monitored RSS,8MiB per output stream and32MiB monitored
+scratch. No automatic retry, application-code edit, package installation, live
+connection, real-data processing or deployment follows from these three local runs.
+Old decisions and consumed allocations remain unchanged.
+
+Checks3–5 retain independent results. Neo4j needs installation approval and a dedicated
+test server/database/credentials/budget. A real provider needs endpoint/model/key,
+egress approval and call/token/spend limits. Full-data preparation can inspect the
+existing manifest and file sizes, but execution still requires an approved source
+lock and full-workload budget. Do not substitute synthetic checks for these gates.
+
+The new plan and authority are under
+`../.worktrees/kg-graphrag-mvp-v1/Amazon4U/data/reports/kg-graphrag-mvp-v1/checks-1-to-5-v1/`.
+Overall remains ESCALATE and deployment NOT_AUTHORIZED until mandatory checks close.
+
+The three authorized children have now settled. Check 1 is PARTIAL because the
+limit-sensitive crash is reproduced but the exact native failure remains unresolved.
+Check 2 is PASS for the current 115-test synthetic feature/reference scope. Checks
+3, 4 and 5 are BLOCKED pending their declared setup and limits. No production fix,
+real connection, package install or full-data workload was attempted. The failed
+scratch, both preparation errors and all prior evidence remain preserved.

@@ -1,5 +1,7 @@
 # GPU-READY traceability: run 1 against GR01 to GR10
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`gpu-ready-design.md`](gpu-ready-design.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Status: **accepted by the user (2026-10-25): "LGTM!! Accept GR01 - 10."** The accepted
 caveats are the GR01 refusal after launch and the GR10 output-size check after download.
 

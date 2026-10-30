@@ -1,5 +1,7 @@
 # Review-to-correction preparation
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Current workflow follows [direct single-agent ownership](worker-delegation-policy.md).
 Mandatory Pi-agy handoffs and the prospective 2 + 2 + 2 process are retired.
 The routing statements below are historical. Preparation and verification lessons

@@ -1,5 +1,7 @@
 # Amendment: KG-only extended brand weights (labeled variant)
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **AGREED by the user (2026-10-27)**: "2. Add only idea A". It adds a separately
 labeled variant. The core KG-only method, its 3-mixture grid and its selection are
 unchanged and stay the reported core baseline. This record authorizes no test run.

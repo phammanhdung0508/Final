@@ -1,5 +1,7 @@
 # O-OFFLINE, approved monitoring-only submission recovery
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Current stop, clean-workspace execution prerequisite
 
 The approved root correction passed discovery, but linked task

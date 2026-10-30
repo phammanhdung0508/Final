@@ -1,5 +1,7 @@
 # Kaggle execution and provenance (phase 1, deliverable 4: G4, G5, GR08)
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **G4 AGREED (user, 2026-10-24):** "you can check access using kaggle-cli and
 create kernel-metadata.json to start training if need." Findings so far:
 

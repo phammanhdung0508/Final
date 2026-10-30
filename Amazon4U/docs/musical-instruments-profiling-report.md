@@ -1,5 +1,7 @@
 # Musical_Instruments profiling report
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **accepted by the user (2026-10-25)** as the Musical_Instruments profiling
 evidence ("Profiling report. Agree."). It records measurements and an agent
 projection. It sets no budget and authorizes no training. Plan:

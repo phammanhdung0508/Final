@@ -1,5 +1,7 @@
 # Proposed D3 execution-budget amendment v1
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 **Current status: APPROVED, prospective D3-only240-second ceiling.**
 The user's subsequent **"Approve. please procced"** explicitly approves the proposal
 below. Approval is frozen in

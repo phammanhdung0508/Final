@@ -1,5 +1,7 @@
 # Text-only channel: bounded capability verification
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`worker-delegation-policy.md`](worker-delegation-policy.md). See the [docs index](README.md).
+
 Current workflow follows [direct single-agent ownership](worker-delegation-policy.md).
 Mandatory Pi-agy handoffs and the prospective 2 + 2 + 2 process are retired.
 The routing statements in the historical notice below are no longer current.

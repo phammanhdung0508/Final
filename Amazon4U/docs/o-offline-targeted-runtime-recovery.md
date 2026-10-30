@@ -1,5 +1,7 @@
 # Proposal only, targeted correction plus one Pi o-only verification
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Status: AWAITING_EXPLICIT_APPROVAL. No new Worker, working repository, target import,
 O-only test, full regression, baseline or H update is authorized/launched by this proposal.
 Current native10task4418b621-7111-45de-bf27-d23d5ab44a08 remains ESCALATE; all old

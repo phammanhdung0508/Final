@@ -1,5 +1,7 @@
 # D2 matrix-guided correction assignment, proposal, NOT_AUTHORIZED
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 ## Status and prerequisites
 
 This is a prospective **whole-D2** correction proposal, not a new active task, historical

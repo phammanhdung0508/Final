@@ -1,5 +1,7 @@
 # Clean verification-only authorization
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 User approval: "oke please do so", responding to the proposal for clean
 verification-only review of preserved source with all outputs predeclared.
 This permits a new scoped agy **read-only** task, not rewriting prior decisions

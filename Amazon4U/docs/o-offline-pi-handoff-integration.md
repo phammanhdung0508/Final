@@ -1,5 +1,7 @@
 # Pi-owned deterministic handoff integration
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Under the user's latest explicit delegated O-OFFLINE recovery decisions (`data/reports/o-offline-native-h-metadata-v1/approval.txt`), Pi selects a small local integration on a **new derived candidate**, not another model request. This records the Pi-authored integration exception transparently; it is not native Worker output or a silent default-channel change. Scope/commands/limits: `../data/reports/o-offline-pi-handoff-integration-v1/authority-and-plan.json`.
 
 Native 12 (`1de84653-a65b-4d26-b86a-03ec61d48dd5`) remains terminal ESCALATE with its unchanged source, max_revisions0, exact report/limitations/issues and passing original SOURCE receipt. Pi source review found its generated caller still validates actual bootstrap envelopes after the provider, lacks equivalent nested metadata snapshots, and differs from frozen H exact dict/str types. Direct-kernel retention and canonical tags/11 fields are retained as useful implementation. No native task is reopened/revised/replaced for acceptance and no new native/SDK call is allocated.

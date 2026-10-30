@@ -1,0 +1,110 @@
+{
+  "schema_version": "amazon4u-amendment-v1",
+  "amendment": "kg-gnn-graph-check-v1",
+  "status": "COMPLETED_2026-10-28",
+  "user_words": "Do you agree with this plan and the 3 rule changes in it? yes, agreed. you can update overdate rule if need",
+  "documentation": "docs/kg-gnn-graph-check-plan.md",
+  "category": "Musical_Instruments",
+  "split": "validation",
+  "kind": "labeled_variants_core_unchanged",
+  "validation_results_seen": true,
+  "held_out_results_exposed": false,
+  "core_protocol": "amazon4u-protocol-v2.1.0, unchanged",
+  "rule_changes": {
+    "store_brand_for_kg_gnn": "labeled variant 'KG + GNN on KG-v2 + C' uses the KG-v2 brand key (details.Brand, else store); core KG + GNN stays on KG-v1",
+    "new_kg_gnn_inputs": [
+      "KG-v2 details attributes (color, material, strings, power, connector)",
+      "title 'for ...' phrase and details['Compatible Devices'] for instrument family roles (scripts/kg_accessory.py)"
+    ],
+    "no_metadata_control": "finalizes the optional 'Matched KG+GNN without metadata relations' as 'KG + GNN (no metadata relations)': same encoder, decoder and training settings, User and Product nodes with rated edges only; validation only, not in the frozen test contrast list"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "graph": "kg_v2_c",
+      "condition": "all_ratings",
+      "status": "replaced_by_run_5: 1.21 MB packed kernel refused by Kaggle (run 1, 400 at SaveKernel); run 2 held"
+    },
+    {
+      "run": 2,
+      "graph": "kg_v2_c",
+      "condition": "rating_ge_4",
+      "status": "replaced_by_run_6: 1.21 MB packed kernel refused by Kaggle (run 1, 400 at SaveKernel); run 2 held"
+    },
+    {
+      "run": 3,
+      "graph": "no_metadata",
+      "condition": "all_ratings"
+    },
+    {
+      "run": 4,
+      "graph": "no_metadata",
+      "condition": "rating_ge_4"
+    },
+    {
+      "run": 5,
+      "graph": "kg_v2_c",
+      "condition": "all_ratings",
+      "replaces": 1
+    },
+    {
+      "run": 6,
+      "graph": "kg_v2_c",
+      "condition": "rating_ge_4",
+      "replaces": 2
+    }
+  ],
+  "fixed_settings": {
+    "learning_rate": 0.001,
+    "seed": 42,
+    "batch_size": 1024,
+    "validation_frequency": 1,
+    "patience": 10,
+    "max_epochs": 100
+  },
+  "comparison_runs": {
+    "all_ratings": {
+      "run": "training-mi-v1 run-8",
+      "validation_ndcg_at_10": 0.02142
+    },
+    "rating_ge_4": {
+      "run": "training-mi-v1 run-11",
+      "validation_ndcg_at_10": 0.022003
+    }
+  },
+  "decision_rule": {
+    "test": "paired bootstrap of per-user validation NDCG@10 vs the KG-v1 run, 1000 resamples, seed 12345, 95% percentile interval",
+    "baseline_rescoring": "run-8 and run-11 re-scored on CPU from final.a4ucp must reproduce the recorded NDCG@10 exactly",
+    "helps": "interval above zero in both conditions; then seeds 2026 and 3407 under a new approval",
+    "no_change": "interval includes zero; report, no LLM relations for KG + GNN",
+    "control": "no-metadata vs KG-v1 reported either way"
+  },
+  "authorizes": [
+    "recording",
+    "worktree_code",
+    "local_cpu_checks"
+  ],
+  "does_not_authorize": [
+    "gpu_runs",
+    "test_run",
+    "seed_follow_up"
+  ],
+  "kaggle": {
+    "dataset": "dungsunf/amazon4u-mi-profiling (existing, unchanged)",
+    "cap_gpu_seconds": 29880,
+    "graph_facts_packed_v1": "packed inside the private kg_v2_c kernels, data/processed/graph-facts-mi-v1, manifest 5780def3dae30560a28a8c551fd5b948885edb5943785e50a101649c2bf26961 (superseded 2026-10-28: Kaggle refused the 1.21 MB kernel)",
+    "new_dataset_upload_v1": "not needed (superseded 2026-10-28)",
+    "graph_facts": "private Kaggle dataset dungsunf/amazon4u-mi-graph-facts (option A, user 2026-10-28: \"Ok, after run 4 dont you can start with option A for run 1 and 2\"); same table and manifest 5780def3dae30560a28a8c551fd5b948885edb5943785e50a101649c2bf26961",
+    "new_dataset_upload": "pending explicit user approval together with GPU runs 5 and 6",
+    "cap_note": "unchanged: ledger counts actual use after collection; refused run 1 stays booked at 7,470 s"
+  },
+  "result": {
+    "date": "2026-10-28",
+    "split": "validation",
+    "seed": 42,
+    "improved_graph": "no_change: runs 5 and 6 intervals include zero (-0.000729 [-0.001548, +0.000132]; -0.000303 [-0.001034, +0.000482])",
+    "no_metadata_control": "worse: runs 3 and 4 about -14% (-0.003122 [-0.003784, -0.002388]; -0.003113 [-0.003896, -0.002299])",
+    "consequence": "no seed follow-up; no LLM relations for KG + GNN",
+    "report": "data/reports/kg-gnn-graph-check-v1/comparison.json"
+  }
+}

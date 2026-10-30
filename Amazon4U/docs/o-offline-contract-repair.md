@@ -1,5 +1,7 @@
 # O-OFFLINE, separately approved exceptional contract repair
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Authority, preserved history and exact ceilings
 
 The user approved the SDK-derived repair plan, then explicitly answered **"Approve"**

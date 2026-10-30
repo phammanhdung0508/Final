@@ -1,5 +1,7 @@
 # D3 approved prefix-root bounded correction
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 The user explicitly approved the per-D1-prefix directory-FD model and one specific bounded correction phase. Exact authority and immutable plan: `data/reports/checkpoint-storage-implementation/prefix-root-correction-v1/`.
 
 - Each D1 prefix uses an independently approved directory **inode/FD**. Physical source acquisition is direct-child basename only. Logical registered `scripts/...` and `configs/...` identifiers remain unchanged. No continuous project-root pathname ancestry claim; no implicit racy project-root-to-prefix bootstrap.

@@ -1,5 +1,7 @@
 # Checkpoint identity v2 plan: store fingerprints, not the data copy
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status:
 
 - **Direction agreed by the user (2026-10-25):** "Ok, let's start with 'Store hashes

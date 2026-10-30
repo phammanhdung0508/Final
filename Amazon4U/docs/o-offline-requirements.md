@@ -1,5 +1,7 @@
 # O-OFFLINE requirement/evidence matrix, proposed
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Preparation only; no O implementation or tests have run. Exact detailed rows:
 `../data/reports/o-offline-preparation-v1/requirements.json`. Original HC/TH criteria
 and accepted H history remain unchanged. See [scope/plan](o-offline-preparation.md).

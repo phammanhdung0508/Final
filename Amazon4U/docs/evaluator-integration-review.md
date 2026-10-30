@@ -1,5 +1,7 @@
 # Independent evaluator integration review
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 ## Recorded decision
 
 - Task: `303fdf53-8c5b-4013-86be-4fec983c809a`, revision 2.

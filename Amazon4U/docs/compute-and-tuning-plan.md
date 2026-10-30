@@ -1,5 +1,7 @@
 # Compute and tuning plan, agreed approach, numerical budget pending
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Conditional kaggle capacity
 
 **Decision:** plan around approximately **60 GPU-hours per week only if** the

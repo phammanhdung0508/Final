@@ -1,5 +1,7 @@
 # Real-data checkpoint readiness plan
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 Status: **AGREED by the user (2026-10-25)**: "Approve the checkpoint plan; targets 60 s /
 60 s / 8 GiB; use the profiling ledger." Earlier the user decided that checkpoints keep the
 full copy of the training data for now, the speed fix is tried first, and the question

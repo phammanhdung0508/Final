@@ -1,5 +1,7 @@
 # Authorized bounded D2 text-only correction
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 The user's `procced`, following the five-point direction and explicit reservation of
 separate launch authorization, authorizes this bounded correction. This is not reopening
 `eb5065fc-234e-4d6f-ac63-b788d55b1502`; its ESCALATE/process findings and unused original

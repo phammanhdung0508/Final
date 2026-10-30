@@ -1,5 +1,7 @@
 # O-OFFLINE, approved new 60 min source-only corrective invocation
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Recorded outcome, ESCALATE/task_only, not accepted
 
 Native task `8249eeaf-3ff2-460c-a7a5-d48b65aead6c` returned PARTIAL after~42min,

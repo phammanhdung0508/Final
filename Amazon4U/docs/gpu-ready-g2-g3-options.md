@@ -1,5 +1,7 @@
 # G2 and G3 options (phase 1, deliverable 3)
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`gpu-ready-design.md`](gpu-ready-design.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Status: **G2 AGREED, G3 AGREED as provisional starting values (user, 2026-10-24).**
 Heterogeneous aggregation is agreed for Musical_Instruments (below). G3 settings are for profiling only and
 are not comparative-run settings.

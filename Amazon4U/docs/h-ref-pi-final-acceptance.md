@@ -1,5 +1,7 @@
 # H-REF final Pi deliverable acceptance
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`training-harness.md`](training-harness.md). See the [docs index](README.md).
+
 **ACCEPT / task_only. Deployment: NOT_AUTHORIZED.**
 
 User explicitly authorized a separate append-only final Pi review using existing

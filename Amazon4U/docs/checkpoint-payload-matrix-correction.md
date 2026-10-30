@@ -1,5 +1,7 @@
 # Authorized matrix-guided whole-D2 correction
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 ## Authority
 
 The user approved the prepared 37-part blocker matrix and correction proposal:

@@ -1,5 +1,7 @@
 # Training harness recovery, checkpoint/provenance subsystem
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 Status: **final ESCALATE / not accepted**, task `e1f1ea4c-de9a-4a53-ad3a-7b394fb4da1a`.
 Final decision: `agy-evidence-411171fa-c296-40bc-9346-667b9d7c5b97`.
 Both revisions are used. Original approved benchmark: 168 tests, 6 errors, 3.065s;

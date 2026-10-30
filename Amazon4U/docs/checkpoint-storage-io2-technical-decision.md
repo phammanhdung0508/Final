@@ -1,5 +1,7 @@
 # D3 IO2 technical decision and minimal SDK review
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 Status: **specification-level recommendation / proposed correction only**. The user authorized this focused evaluation before any additional execution privileges, not a Worker call, product change, test, scope amendment or budget reset. Current D3 remains ESCALATE, task_only/not accepted; deployment NOT_AUTHORIZED. Exact authority and static evidence: `data/reports/checkpoint-storage-implementation/io2-technical-decision-v1/`.
 
 ## Decision: flat physical acquisition, unchanged logical D1 paths

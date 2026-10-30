@@ -1,5 +1,7 @@
 # KG relation lift audit (step 1 toward relationship links)
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **measurement only (2026-10-27).** The user agreed to the order "rules and category
 links first, measure lift, then an LLM for what rules miss". This step builds nothing into
 a graph and changes no rule. Building new relations needs a plan and approval.

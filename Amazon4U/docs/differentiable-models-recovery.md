@@ -1,5 +1,7 @@
 # Differentiable PyTorch models recovery, subsystem 1
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`models-and-baselines.md`](models-and-baselines.md). See the [docs index](README.md).
+
 - Status: `frozen_verification_accepted_main_integration_regression_verified`
 - Frozen verification task: `f709d062-ae0e-4eb6-960c-f94728180d1b`, **ACCEPT / task_only / NOT_AUTHORIZED**.
 - Main integration: Pi-local import compatibility repair and regression verification;

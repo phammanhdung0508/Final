@@ -1,5 +1,7 @@
 # Pi review, evaluator candidate-input isolation recovery
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 ## Lead operating decision
 
 The user approved Pi handling noncritical setup corrections and in-scope revisions

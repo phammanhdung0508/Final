@@ -1,5 +1,7 @@
 # CPU reference first; GPU readiness before large-scale profiling
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Discussion decision and authority
 
 The user agrees with a CPU reference harness first to verify real updates, but asks

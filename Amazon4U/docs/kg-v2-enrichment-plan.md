@@ -1,5 +1,7 @@
 # Plan: KG-v2 enrichment from `store` and `details`, evaluated with KG-only
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **AGREED by the user (2026-10-27).** All three rule changes approved: "Ok please
 use store as fallback. you can change the rule." / "Agree, using some details field not
 just Brand." / "agree too" (the attribute channel and its weight options). This approval

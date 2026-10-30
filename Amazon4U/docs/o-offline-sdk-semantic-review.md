@@ -1,5 +1,7 @@
 # O-OFFLINE, authorized SDK text-only technical review
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Authority and frozen boundary
 
 User approval is carried forward in the user-supplied compacted history as SDK

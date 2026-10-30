@@ -1,5 +1,7 @@
 # Amazon4U O-OFFLINE orchestration and packaging architecture
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Expected O closure preflight correction
 
 Production and generated context preflight now require exactly the 32 O closure

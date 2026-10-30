@@ -1,5 +1,7 @@
 # Evaluator integration (milestone I1 / step 1)
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 ## Context and decision
 
 Under the user-approved implementation sequence recorded in `docs/implementation-roadmap.md`, the integration of the independently accepted recommendation evaluator (`scripts/recommendation_evaluation.py`) into the primary recommendation core (`scripts/recommendation_core.py`) is executed as Step 1:

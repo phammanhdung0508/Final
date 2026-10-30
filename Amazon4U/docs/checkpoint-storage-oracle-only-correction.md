@@ -1,5 +1,7 @@
 # D3 Pi test-oracle-only correction and full regression
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 User direction: "I recommend approving a test-oracle-only correction implemented by Pi, followed by a full regression; no additional Worker responses should be provided unless new production defects are discovered." This is recorded as the specific continuation requested after the failed 389-test run, not a reset or general implementation permission.
 
 Exact authority/plan/baseline/diff: `data/reports/checkpoint-storage-implementation/oracle-only-correction-v1/`.

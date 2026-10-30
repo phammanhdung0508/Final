@@ -1,5 +1,7 @@
 # New authorized D2 round: preserve 337, prioritize A04/D01
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 The user's subsequent `procced` authorizes this new bounded round following the
 recorded frozen-contract direction. It does not reopen or rewrite any old task,
 report, decision or used budget. Plan, exact paths/command and limits were recorded

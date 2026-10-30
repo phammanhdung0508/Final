@@ -1,5 +1,7 @@
 # User-approved implementation sequence and gates
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Execution Readiness, phase 1 GPU-READY preparation, PROPOSED 2026-10-24
 
 User-agreed scope: GPU-READY plus the profiling prerequisite gates G2 to G5, ending

@@ -1,5 +1,7 @@
 # D3 bounded main integration and isolated-phase retirement
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 ## User authorization and frozen scope
 
 > decommission the isolated D3 implementation and transition to the bounded D3 main integration

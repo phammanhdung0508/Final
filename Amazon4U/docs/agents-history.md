@@ -1,5 +1,7 @@
 # Amazon4U agent instruction history
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Moved verbatim from `Amazon4U/AGENTS.md` on 2026-10-24, in original order, when the
 user approved slimming that file. These sections are history only and grant no current
 authority. Their "current", "latest" and "now" wording refers to the phase in which

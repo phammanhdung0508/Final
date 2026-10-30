@@ -1,5 +1,7 @@
 # Musical_Instruments comparative-training settings
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 Status: **AGREED by the user (2026-10-26)** for the settings in the table below. The
 user's answer was "I would like `Tuning configurations` increase to 3. everything else
 lgtm.", given in reply to the agent's per-model table. This record does **not** authorize

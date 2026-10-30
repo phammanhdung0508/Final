@@ -1,5 +1,7 @@
 # Implementation ownership and optional delegation
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Current user-approved policy
 
 The user approved this change with the exact instruction:

@@ -1,5 +1,7 @@
 # Bounded native 10 compatibility correction, source-only, 60 min
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Recorded outcome, ESCALATE/task_only, not accepted
 
 Task `4418b621-7111-45de-bf27-d23d5ab44a08` returned partial in~28min37s.

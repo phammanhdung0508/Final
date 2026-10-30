@@ -1,5 +1,7 @@
 # Deliverable 3, secure checkpoint storage/retrieval and D1/D2 integration
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Current authority and D2 conclusion
 
 The user directed Pi to conclude D2 and prepare D3, with this explicit boundary:

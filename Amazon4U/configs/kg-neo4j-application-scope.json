@@ -1,0 +1,28 @@
+{
+  "schema": "a4u-application-scope-v1",
+  "status": "decision_paused_by_user_removal_withdrawn",
+  "authority_quote": "undo. let me think agian",
+  "withdrawn_decision_quote": "I understand. then, remove llm explain. we dont need it",
+  "target_name": "Undecided; retain current implementation while user considers LLM scope",
+  "ranking": "Unchanged registered KG-Only scorer",
+  "evidence_store": "Neo4j",
+  "llm": {
+    "scope_decision": "undecided",
+    "existing_optional_code_retained": true,
+    "provider_calls_authorized": false,
+    "provider_setup_required": "pending user decision; required if live LLM functionality remains in the target"
+  },
+  "scope_change": "Withdraw the pending LLM removal. Do not remove or develop the feature while the decision is paused.",
+  "implementation_status": "No application or test code was changed by the removal proposal; no code rollback needed.",
+  "historical_evidence": "Keep both decisions and original evidence. Before-undo scope/status notes are archived in llm-decision-pause-v1/before.",
+  "verification_status": "Previous results unchanged. Proposed removal red/green/full test allocation is withdrawn and no new test is authorized.",
+  "remaining_gates": [
+    "User decision on optional LLM scope",
+    "Partially resolved native crash investigation",
+    "Actual Neo4j verification",
+    "Actual provider verification if retained in the chosen target",
+    "Full intended dataset verification"
+  ],
+  "overall_acceptance": "ESCALATE",
+  "deployment_decision": "NOT_AUTHORIZED"
+}

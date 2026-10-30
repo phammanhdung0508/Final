@@ -1,5 +1,7 @@
 # Approved one-request SDK correction, pre-request preservation hold
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 User approved the bounded alternative with exact reply `Approve pleas proceed`.
 Exact proposal/reply/scope: `../data/reports/o-offline-sdk-correction-v1/approval.txt`.
 This is a separately approved `sdk_text_only_generation_request`,NOT native agy or

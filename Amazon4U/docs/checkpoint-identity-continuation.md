@@ -1,5 +1,7 @@
 # Identity/provenance: one authorized prospective continuation
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 ## Decision and scope
 
 The user approved activating the accepted shared long-running delegation tooling,

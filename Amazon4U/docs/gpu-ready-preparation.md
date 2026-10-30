@@ -1,5 +1,7 @@
 # Execution Readiness, phase 1: GPU-READY preparation plan
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`gpu-ready-design.md`](gpu-ready-design.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 Status: **GPU-READY accepted by the user (2026-10-25): "LGTM!! Accept GR01 - 10."** The
 evidence is in [`gpu-ready-traceability.md`](gpu-ready-traceability.md). The requirement
 table below keeps its phase-1 status column as written. Phase 1 decisions were agreed on

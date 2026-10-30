@@ -1,5 +1,7 @@
 # O-OFFLINE, authorized targeted correction round 2
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`o-offline-orchestration.md`](o-offline-orchestration.md) and [`gpu-ready-kaggle-execution.md`](gpu-ready-kaggle-execution.md). See the [docs index](README.md).
+
 ## Current result, ESCALATE #2, not budget exhaustion
 
 Task `41d83cbe-4813-45fe-ab36-c549c5fb42ba` revision 0 is terminal ESCALATE/task_only,

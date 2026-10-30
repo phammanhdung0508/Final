@@ -1,5 +1,7 @@
 # H-REF main integration, ESCALATE, not accepted
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`training-harness.md`](training-harness.md) and [`training-harness-device-transition.md`](training-harness-device-transition.md). See the [docs index](README.md).
+
 User approved the [bounded integration plan](training-harness-main-integration-preparation.md).
 Pi performed the approved main-specific verification setup and mechanical six-file
 transfer. No Worker/SDK was invoked. **The six H files are now present in main, byte-identical

@@ -1,5 +1,7 @@
 # Evaluator execution audit, track A
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`evaluation-protocol.md`](evaluation-protocol.md). See the [docs index](README.md).
+
 ## Status
 
 Pi performed read-only investigation of the existing records for task

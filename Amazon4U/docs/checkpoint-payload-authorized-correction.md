@@ -1,5 +1,7 @@
 # Amazon4U resumption, explicitly bounded D2 correction
 
+> **Document status: historical** (labelled 2026-10-30). The text below is unchanged and kept as evidence; it is not current guidance. Current: [`checkpoint-storage.md`](checkpoint-storage.md) and [`checkpoint-identity-v2-plan.md`](checkpoint-identity-v2-plan.md). See the [docs index](README.md).
+
 Status: **ESCALATE after the authorized initial invocation and final revision 1/1;
 D2 remains unaccepted.** Latest independent suite 283 tests OK does not satisfy every
 original criterion. Acceptance scope task_only; deployment NOT_AUTHORIZED.

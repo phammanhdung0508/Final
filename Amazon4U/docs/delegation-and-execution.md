@@ -1,5 +1,7 @@
 # Implementation and execution agreement
 
+> **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
+
 ## Current authority
 
 The user approved removing mandatory Pi-agy delegation from Amazon4U. The
