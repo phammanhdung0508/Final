@@ -1,0 +1,217 @@
+"""Graph variants for the KG + GNN graph check (docs/kg-gnn-graph-check-plan.md).
+
+The accepted encoder (`vectorized_models.VectorHeteroGNN`) and the checkpoint stack fix
+the KG-v1 schema of 4 node types and 8 relations. This module runs the same encoder over
+a `GraphSchema` instead, without changing any accepted code:
+
+- `KG_V1`: the accepted schema. `SchemaHeteroGNN` on it equals `VectorHeteroGNN`
+  parameter for parameter, bit for bit (tests/test_graph_variants.py).
+- `NO_METADATA`: the KG-v1 schema with no category or brand edges. User and product
+  embeddings start exactly as in the KG-v1 run with the same seed; the relation and self
+  matrices are drawn after the (now empty) category and brand tables, so they differ.
+  Relations without edges send no message.
+- `KG_V2_C`: KG-v1 plus the KG-v2 brand key (`details.Brand`, else `store`), Attribute
+  nodes from KG-v2 `details` facts and InstrumentFamily nodes from attempt C's roles.
+
+Initialization follows `DifferentiableHeteroGNN`: one generator seeded once, embeddings in
+node-type order, then each relation's layer 0 and layer 1 matrix in relation order, then
+each node type's self matrices. Metadata edges use warm products only.
+"""
+
+from dataclasses import dataclass
+from typing import Dict, Optional, Tuple
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from scripts.differentiable_models import NODE_TYPES, RELATION_SCHEMAS, build_hetero_graph, validate_brand_id
+from scripts.vectorized_models import SupervisionIndex, _check_finite, bpr_with_endpoint_penalty
+
+EMBEDDING_DIM = 64
+
+
+@dataclass(frozen=True)
+class GraphSchema:
+    name: str
+    node_types: Tuple[str, ...]
+    relations: Tuple[Tuple[str, str, str], ...]
+
+    @property
+    def relation_types(self) -> Dict[str, Tuple[str, str]]:
+        return {rel: (src, dst) for rel, src, dst in self.relations}
+
+
+_V1_RELATIONS = tuple((rel, src, dst) for rel, (src, dst) in RELATION_SCHEMAS.items())
+KG_V1 = GraphSchema('kg_v1', NODE_TYPES, _V1_RELATIONS)
+NO_METADATA = GraphSchema('no_metadata', NODE_TYPES, _V1_RELATIONS)
+KG_V2_C = GraphSchema('kg_v2_c', NODE_TYPES + ('Attribute', 'InstrumentFamily'), _V1_RELATIONS + (
+    ('has_attribute', 'Product', 'Attribute'),
+    ('attribute_of', 'Attribute', 'Product'),
+    ('is_family', 'Product', 'InstrumentFamily'),
+    ('family_of', 'InstrumentFamily', 'Product'),
+    ('serves_family', 'Product', 'InstrumentFamily'),
+    ('served_by', 'InstrumentFamily', 'Product'),
+))
+SCHEMAS = {s.name: s for s in (KG_V1, NO_METADATA, KG_V2_C)}
+
+PARAMETER_NAMES = {'User': 'user_embeddings', 'Product': 'product_embeddings',
+                   'CategoryPath': 'category_embeddings', 'Brand': 'brand_embeddings',
+                   'Attribute': 'attribute_embeddings', 'InstrumentFamily': 'family_embeddings'}
+
+
+class VariantGraph:
+    """Node lists and edge sets for one schema, shaped like `HeteroTrainingGraph`."""
+
+    def __init__(self, schema, base, extra_nodes=None, extra_edges=None):
+        self.schema = schema
+        self.context, self.users, self.products = base.context, base.users, base.products
+        self.node_ids = {**base.node_ids, **(extra_nodes or {})}
+        self.edges = {**base.edges, **(extra_edges or {})}
+        if set(self.node_ids) != set(schema.node_types) or set(self.edges) != set(schema.relation_types):
+            raise ValueError(f'graph does not match schema {schema.name}')
+        self.node_to_idx = {t: {n: i for i, n in enumerate(ids)} for t, ids in self.node_ids.items()}
+
+
+def _pairs(products, values, prefix):
+    """Forward and reverse edge sets from `{product: values}`, warm products only."""
+    forward = {(p, f'{prefix}{v}') for p in products for v in values.get(p, ())}
+    return forward, {(d, s) for s, d in forward}
+
+
+def build_variant_graph(schema, context, product_categories=None, product_brands=None, *,
+                        kg_v2_brands=None, attributes=None, roles=None):
+    """The `VariantGraph` of `schema` for one condition's `TrainingContext`.
+
+    `KG_V1` takes the KG-v1 categories and brands, `NO_METADATA` takes neither, and
+    `KG_V2_C` takes KG-v1 categories, `kg_v2_brands` (`{product: display name}`),
+    `attributes` (`{product: ['field=value', ...]}`) and `roles`
+    (`{product: (is_families, serves_families)}`).
+    """
+    if schema is NO_METADATA:
+        if product_categories is not None or product_brands is not None:
+            raise ValueError('the no-metadata graph takes no categories or brands')
+        return VariantGraph(schema, build_hetero_graph(context))
+    if schema is KG_V1:
+        return VariantGraph(schema, build_hetero_graph(context, product_categories, product_brands))
+    if schema is not KG_V2_C:
+        raise ValueError(f'unknown schema {schema!r}')
+    if product_brands is not None:
+        raise ValueError('KG_V2_C takes kg_v2_brands, not KG-v1 brands')
+    brands = {p: f'b:{b}' for p, b in kg_v2_brands.items()}
+    for b in set(brands.values()):
+        validate_brand_id(b)
+    base = build_hetero_graph(context, product_categories, brands)
+    warm = base.products
+    has_attr, attr_of = _pairs(warm, attributes, 'a:')
+    is_f, fam_of = _pairs(warm, {p: r[0] for p, r in roles.items()}, 'f:')
+    serves, served = _pairs(warm, {p: r[1] for p, r in roles.items()}, 'f:')
+    nodes = {'Attribute': sorted({a for _, a in has_attr}),
+             'InstrumentFamily': sorted({f for _, f in is_f | serves})}
+    edges = {'has_attribute': has_attr, 'attribute_of': attr_of, 'is_family': is_f,
+             'family_of': fam_of, 'serves_family': serves, 'served_by': served}
+    return VariantGraph(schema, base, nodes, edges)
+
+
+class SchemaHeteroGNN(nn.Module):
+    """`VectorHeteroGNN` over a `GraphSchema`: same operator, losses and masking."""
+
+    def __init__(self, graph: VariantGraph, init_seed: int, device):
+        super().__init__()
+        self.graph = graph
+        schema = graph.schema
+        self.node_types = schema.node_types
+        self.relation_types = schema.relation_types
+        self.incoming = {t: [r for r, (_, dst) in self.relation_types.items() if dst == t]
+                         for t in self.node_types}
+        self.n_products = len(graph.products)
+        gen = torch.Generator(device='cpu').manual_seed(init_seed)
+        for t in self.node_types:
+            table = torch.normal(0.0, 0.1, size=(len(graph.node_ids[t]), EMBEDDING_DIM), generator=gen)
+            setattr(self, PARAMETER_NAMES[t], nn.Parameter(table.to(device)))
+        rel_w = {0: nn.ParameterDict(), 1: nn.ParameterDict()}
+        for rel in self.relation_types:
+            for layer in (0, 1):
+                w = torch.empty(EMBEDDING_DIM, EMBEDDING_DIM, dtype=torch.float32)
+                torch.nn.init.xavier_uniform_(w, gain=1.0, generator=gen)
+                rel_w[layer][rel] = nn.Parameter(w.to(device))
+        self_w = {0: nn.ParameterDict(), 1: nn.ParameterDict()}
+        self_b = {0: nn.ParameterDict(), 1: nn.ParameterDict()}
+        for t in self.node_types:
+            for layer in (0, 1):
+                w = torch.empty(EMBEDDING_DIM, EMBEDDING_DIM, dtype=torch.float32)
+                torch.nn.init.xavier_uniform_(w, gain=1.0, generator=gen)
+                self_w[layer][t] = nn.Parameter(w.to(device))
+                self_b[layer][t] = nn.Parameter(torch.zeros(EMBEDDING_DIM, dtype=torch.float32, device=device))
+        # Registration order matches VectorHeteroGNN, so Adam state lines up with it.
+        self.relation_weights_l0, self.relation_weights_l1 = rel_w[0], rel_w[1]
+        self.self_weights_l0, self.self_biases_l0 = self_w[0], self_b[0]
+        self.self_weights_l1, self.self_biases_l1 = self_w[1], self_b[1]
+        for name, value in self.named_parameters():
+            _check_finite(value.detach(), name)
+        self.counts = {t: len(graph.node_ids[t]) for t in self.node_types}
+        self.edges = {}
+        for rel, (src_t, dst_t) in self.relation_types.items():
+            s_map, d_map = graph.node_to_idx[src_t], graph.node_to_idx[dst_t]
+            pairs = sorted((s_map[s], d_map[d]) for s, d in graph.edges[rel])
+            self.edges[rel] = (torch.tensor([p[0] for p in pairs], dtype=torch.long, device=device),
+                               torch.tensor([p[1] for p in pairs], dtype=torch.long, device=device))
+        u_src, p_dst = self.edges['rated']
+        p_src, u_dst = self.edges['rated_by']
+        self.rated_keys = u_src * self.n_products + p_dst
+        self.rated_by_keys = u_dst * self.n_products + p_src
+        self.supervision = SupervisionIndex(graph.context, graph.users, graph.products, device)
+
+    def _masked_edges(self, mask_keys):
+        if mask_keys is None:
+            return self.edges
+        edges = dict(self.edges)
+        for rel, keys in (('rated', self.rated_keys), ('rated_by', self.rated_by_keys)):
+            keep = ~torch.isin(keys, mask_keys)
+            src, dst = self.edges[rel]
+            edges[rel] = (src[keep], dst[keep])
+        return edges
+
+    def forward(self, mask_keys: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+        edges = self._masked_edges(mask_keys)
+        device = self.user_embeddings.device
+        stats = {}
+        for rel, (src, dst) in edges.items():
+            count = torch.bincount(dst, minlength=self.counts[self.relation_types[rel][1]]).to(torch.float32)
+            stats[rel] = (count.clamp(min=1.0).unsqueeze(1), (count > 0).to(torch.float32).unsqueeze(1))
+        active = {t: sum((stats[r][1] for r in self.incoming[t]),
+                         torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
+        h = {t: getattr(self, PARAMETER_NAMES[t]) for t in self.node_types}
+        for layer, relu in ((0, True), (1, False)):
+            rel_w = getattr(self, f'relation_weights_l{layer}')
+            self_w = getattr(self, f'self_weights_l{layer}')
+            self_b = getattr(self, f'self_biases_l{layer}')
+            nxt = {}
+            for t in self.node_types:
+                z = F.linear(h[t], self_w[t], self_b[t])
+                messages = torch.zeros_like(z)
+                for rel in self.incoming[t]:
+                    src, dst = edges[rel]
+                    total = torch.zeros_like(z).index_add(0, dst, h[self.relation_types[rel][0]].index_select(0, src))
+                    denom, is_active = stats[rel]
+                    messages = messages + F.linear(total / denom, rel_w[rel]) * is_active
+                z = z + messages / active[t].clamp(min=1.0)
+                nxt[t] = F.relu(z) if relu else z
+            h = nxt
+        for t in self.node_types:
+            _check_finite(h[t], f'forward representation for {t}')
+        return h
+
+    def representations(self):
+        h = self.forward(None)
+        return h['User'], h['Product']
+
+    def compute_batch_loss(self, users, positives, negatives):
+        self.supervision.check(users, positives, negatives)
+        mask_keys = torch.unique(users * self.n_products + positives)
+        h = self.forward(mask_keys)
+        u = h['User'].index_select(0, users)
+        s_pos = (u * h['Product'].index_select(0, positives)).sum(dim=-1)
+        s_neg = (u * h['Product'].index_select(0, negatives)).sum(dim=-1)
+        return bpr_with_endpoint_penalty(s_pos, s_neg, self.user_embeddings,
+                                         self.product_embeddings, users, positives, negatives)
