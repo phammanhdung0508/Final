@@ -68,7 +68,9 @@ File-name prefixes also group docs: `checkpoint-*`, `o-offline-*`, `training-har
 
 | Doc | What it is | Status |
 |---|---|---|
-| [research-training-plan.md](research-training-plan.md) | Plan to train KG + GNN on the extended graph and with no facts (proposed) | current |
+| [research-training-plan.md](research-training-plan.md) | Plan to train KG + GNN on the extended graph and with no facts (done, validation only) | current |
+| [kg-gnn-gap-diagnosis.md](kg-gnn-gap-diagnosis.md) | Why KG + GNN scores below LightGCN (findings) | current |
+| [kg-gnn-overfit-check-plan.md](kg-gnn-overfit-check-plan.md) | 3-run check of why KG + GNN overfits, and the 20-run no-matrices training (done, validation only) | current |
 | [musical-instruments-training-settings.md](musical-instruments-training-settings.md) | Training settings | current |
 | [musical-instruments-profiling-report.md](musical-instruments-profiling-report.md) | Profiling report | current |
 | [compute-and-tuning-plan.md](compute-and-tuning-plan.md) | Compute and tuning plan | current |
