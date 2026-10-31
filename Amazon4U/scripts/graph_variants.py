@@ -60,6 +60,19 @@ PARAMETER_NAMES = {'User': 'user_embeddings', 'Product': 'product_embeddings',
                    'Attribute': 'attribute_embeddings', 'InstrumentFamily': 'family_embeddings'}
 
 
+@dataclass(frozen=True)
+class Design:
+    """Diagnostic switches (docs/kg-gnn-overfit-check-plan.md); the default is the frozen KG + GNN."""
+    matrices: bool = True
+    relu: bool = True
+    layer_mean: bool = False
+
+
+DESIGNS = {'frozen': Design(), 'no_matrices': Design(matrices=False),
+           'no_matrices_no_relu': Design(matrices=False, relu=False),
+           'lightgcn_like': Design(matrices=False, relu=False, layer_mean=True)}
+
+
 class VariantGraph:
     """Node lists and edge sets for one schema, shaped like `HeteroTrainingGraph`."""
 
@@ -116,9 +129,10 @@ def build_variant_graph(schema, context, product_categories=None, product_brands
 class SchemaHeteroGNN(nn.Module):
     """`VectorHeteroGNN` over a `GraphSchema`: same operator, losses and masking."""
 
-    def __init__(self, graph: VariantGraph, init_seed: int, device):
+    def __init__(self, graph: VariantGraph, init_seed: int, device, design: Design = Design()):
         super().__init__()
         self.graph = graph
+        self.design = design
         schema = graph.schema
         self.node_types = schema.node_types
         self.relation_types = schema.relation_types
@@ -143,10 +157,12 @@ class SchemaHeteroGNN(nn.Module):
                 torch.nn.init.xavier_uniform_(w, gain=1.0, generator=gen)
                 self_w[layer][t] = nn.Parameter(w.to(device))
                 self_b[layer][t] = nn.Parameter(torch.zeros(EMBEDDING_DIM, dtype=torch.float32, device=device))
-        # Registration order matches VectorHeteroGNN, so Adam state lines up with it.
-        self.relation_weights_l0, self.relation_weights_l1 = rel_w[0], rel_w[1]
-        self.self_weights_l0, self.self_biases_l0 = self_w[0], self_b[0]
-        self.self_weights_l1, self.self_biases_l1 = self_w[1], self_b[1]
+        # Registration order matches VectorHeteroGNN, so Adam state lines up with it. Without
+        # matrices they are still drawn above, so the ID embeddings start as in the frozen model.
+        if design.matrices:
+            self.relation_weights_l0, self.relation_weights_l1 = rel_w[0], rel_w[1]
+            self.self_weights_l0, self.self_biases_l0 = self_w[0], self_b[0]
+            self.self_weights_l1, self.self_biases_l1 = self_w[1], self_b[1]
         for name, value in self.named_parameters():
             _check_finite(value.detach(), name)
         self.counts = {t: len(graph.node_ids[t]) for t in self.node_types}
@@ -182,22 +198,29 @@ class SchemaHeteroGNN(nn.Module):
         active = {t: sum((stats[r][1] for r in self.incoming[t]),
                          torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
         h = {t: getattr(self, PARAMETER_NAMES[t]) for t in self.node_types}
-        for layer, relu in ((0, True), (1, False)):
-            rel_w = getattr(self, f'relation_weights_l{layer}')
-            self_w = getattr(self, f'self_weights_l{layer}')
-            self_b = getattr(self, f'self_biases_l{layer}')
+        layers = [h]
+        matrices = self.design.matrices
+        for layer, relu in ((0, self.design.relu), (1, False)):
+            if matrices:
+                rel_w = getattr(self, f'relation_weights_l{layer}')
+                self_w = getattr(self, f'self_weights_l{layer}')
+                self_b = getattr(self, f'self_biases_l{layer}')
             nxt = {}
             for t in self.node_types:
-                z = F.linear(h[t], self_w[t], self_b[t])
+                z = F.linear(h[t], self_w[t], self_b[t]) if matrices else h[t]
                 messages = torch.zeros_like(z)
                 for rel in self.incoming[t]:
                     src, dst = edges[rel]
                     total = torch.zeros_like(z).index_add(0, dst, h[self.relation_types[rel][0]].index_select(0, src))
                     denom, is_active = stats[rel]
-                    messages = messages + F.linear(total / denom, rel_w[rel]) * is_active
+                    mean = total / denom
+                    messages = messages + (F.linear(mean, rel_w[rel]) if matrices else mean) * is_active
                 z = z + messages / active[t].clamp(min=1.0)
                 nxt[t] = F.relu(z) if relu else z
             h = nxt
+            layers.append(h)
+        if self.design.layer_mean:
+            h = {t: torch.stack([layer[t] for layer in layers]).mean(dim=0) for t in self.node_types}
         for t in self.node_types:
             _check_finite(h[t], f'forward representation for {t}')
         return h

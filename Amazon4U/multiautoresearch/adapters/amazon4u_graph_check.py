@@ -73,6 +73,7 @@ LEARNING_RATE, SEED = 0.001, 42
 BOOKING = BOOKING_SECONDS[HETERO]
 CAP_GPU_SECONDS = len(RUNS) * BOOKING
 RESULT_NAME = 'result.json'
+MODEL_NAME = graph_check_run.MODEL_NAME
 MAX_RESULT_BYTES = 64 * 1024 * 1024
 MAX_OUTPUT_BYTES = 128 * 1024 * 1024
 APPROVAL_KEYS = {'schema_version', 'plan_sha256', 'source_bundle_sha256', 'dataset_ref',
@@ -187,13 +188,26 @@ def build_facts_upload_dir(facts_dir, facts_sha256, out_dir):
 
 
 def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out_dir, *, root=ROOT):
-    for sha in (manifest_sha256, facts_sha256):
+    _check_refs(dataset_ref, manifest_sha256, facts_sha256)
+    return write_bundle(run, run_spec(run, manifest_sha256, facts_sha256), dataset_ref, facts_dir, facts_sha256, out_dir,
+                        purpose='kg_gnn_graph_check_v1', slug_prefix='amazon4u-graph-check-run', kernel_template=KERNEL,
+                        plan_sha256=plan_sha256(manifest_sha256, facts_sha256), max_runs=max(RUNS),
+                        cap_gpu_seconds=CAP_GPU_SECONDS, root=root)
+
+
+def _check_refs(dataset_ref, *shas):
+    for sha in shas:
         if not _SHA.fullmatch(sha):
             raise Amazon4UError('SHA-256 values must be 64 lowercase hex characters')
     owner, _, dslug = dataset_ref.partition('/')
     if owner != OWNER or not _SLUG.fullmatch(dslug):
         raise Amazon4UError(f'dataset must be {OWNER}/<slug>')
-    spec = run_spec(run, manifest_sha256, facts_sha256)
+
+
+def write_bundle(run, spec, dataset_ref, facts_dir, facts_sha256, out_dir, *, purpose, slug_prefix, kernel_template,
+                 plan_sha256, max_runs, cap_gpu_seconds, saves_model=False, booking=BOOKING, root=ROOT):
+    """Write the kernel, Kaggle metadata and bundle manifest for one planned KG + GNN variant run."""
+    manifest_sha256 = spec['dataset_manifest_sha256']
     with_facts = spec['graph'] == 'kg_v2_c'
     if with_facts:
         graph_facts.load(facts_dir, facts_sha256)
@@ -204,15 +218,19 @@ def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out
             (Path(tmp) / rel).write_bytes(data)
         source_digest = bundle_digest(Path(tmp))
     tag = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:8]
-    slug = f'amazon4u-graph-check-run-{run}-{tag}'
+    slug = f'{slug_prefix}-{run}-{tag}'
     run_args = ['--graph', spec['graph'], '--condition', spec['condition'],
-                '--learning-rate', repr(LEARNING_RATE), '--seed', str(SEED),
-                '--runner-seconds', str(BOOKING - DEADLINE_MARGIN_SECONDS)]
+                '--learning-rate', repr(spec['learning_rate']), '--seed', str(spec['seed']),
+                '--runner-seconds', str(booking - DEADLINE_MARGIN_SECONDS)]
+    if 'stage' in spec:
+        run_args += ['--stage', spec['stage']]
+    if 'design' in spec:
+        run_args += ['--design', spec['design']]
     if with_facts:
         run_args += ['--facts-sha256', facts_sha256]
-    kernel = KERNEL.format(run=run, sources=json.dumps(_packed(sources), sort_keys=True),
+    kernel = kernel_template.format(run=run, sources=json.dumps(_packed(sources), sort_keys=True),
                            manifest_sha=manifest_sha256, facts_sha=facts_sha256 if with_facts else '',
-                           runner_timeout=BOOKING - DEADLINE_MARGIN_SECONDS // 2, manifest_name=MANIFEST_NAME,
+                           runner_timeout=booking - DEADLINE_MARGIN_SECONDS // 2, manifest_name=MANIFEST_NAME,
                            facts_manifest_name=graph_facts.MANIFEST, result=RESULT_NAME,
                            run_args=json.dumps(run_args)).encode()
     metadata = _canonical({
@@ -223,19 +241,19 @@ def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out
         'kernel_sources': [], 'model_sources': [],
     })
     manifest = {
-        'schema_version': SCHEMA_BUNDLE, 'purpose': 'kg_gnn_graph_check_v1', 'run': run,
+        'schema_version': SCHEMA_BUNDLE, 'purpose': purpose, 'run': run,
         'kernel_ref': f'{OWNER}/{slug}', 'dataset_ref': dataset_ref, 'dataset_manifest_sha256': manifest_sha256,
         'extra_dataset_refs': [FACTS_DATASET] if with_facts else [],
-        'graph_facts_manifest_sha256': facts_sha256, 'accelerator': ACCELERATOR, 'timeout_seconds': BOOKING,
-        'max_runs': max(RUNS), 'max_total_gpu_seconds': CAP_GPU_SECONDS, 'max_output_bytes': MAX_OUTPUT_BYTES,
-        'spec': spec, 'source_bundle_sha256': source_digest, 'plan_sha256': plan_sha256(manifest_sha256, facts_sha256),
+        'graph_facts_manifest_sha256': facts_sha256, 'accelerator': ACCELERATOR, 'timeout_seconds': booking,
+        'max_runs': max_runs, 'max_total_gpu_seconds': cap_gpu_seconds, 'max_output_bytes': MAX_OUTPUT_BYTES,
+        'spec': spec, 'source_bundle_sha256': source_digest, 'plan_sha256': plan_sha256,
         'run_binding': {'bundle_sha256': source_digest,
                         'run_spec_sha256': hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()},
         'kernel_sha256': _sha256(kernel), 'metadata_sha256': _sha256(metadata),
         'files': {rel: {'sha256': _sha256(data), 'size_bytes': len(data)}
                   for rel, data in sorted(sources.items())},
         'git': _git_state(root),
-    }
+    } | ({'saves_model': True} if saves_model else {})
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=False)
     (out_dir / 'kernel.py').write_bytes(kernel)
@@ -301,8 +319,9 @@ def collect(download_dir, dest, *, manifest, record_fields, log):
         raise Amazon4UError(f'{dest} already exists; overwrite refused')
     raw_log = f'{manifest["kernel_ref"].split("/")[1]}.log'
     names = set(os.listdir(download_dir))
-    if not {RESULT_NAME} <= names <= {RESULT_NAME, raw_log}:
-        raise Amazon4UError(f'outputs must be {RESULT_NAME} and the kernel log; got {sorted(names)}')
+    required = {RESULT_NAME} | ({MODEL_NAME} if manifest.get('saves_model') else set())
+    if not required <= names <= required | {raw_log}:
+        raise Amazon4UError(f'outputs must be {sorted(required)} and the kernel log; got {sorted(names)}')
     total = 0
     for name in names:
         info = os.lstat(download_dir / name)
@@ -314,6 +333,12 @@ def collect(download_dir, dest, *, manifest, record_fields, log):
     raw_result = _read_regular(download_dir / RESULT_NAME, MAX_RESULT_BYTES)
     result = json.loads(raw_result)
     check_result(result, manifest)
+    files = {RESULT_NAME: {'sha256': _sha256(raw_result), 'size_bytes': len(raw_result)}}
+    if manifest.get('saves_model'):
+        model_bytes = _read_regular(download_dir / MODEL_NAME, MAX_OUTPUT_BYTES)
+        files[MODEL_NAME] = {'sha256': _sha256(model_bytes), 'size_bytes': len(model_bytes)}
+        if result.get('model') != {'name': MODEL_NAME, 'epoch': result['selected_epoch'], **files[MODEL_NAME]}:
+            raise Amazon4UError('saved model is not the selected epoch recorded in the result')
     if raw_log in names:
         os.unlink(download_dir / raw_log)
     log_bytes = log['logs'].encode()
@@ -321,8 +346,7 @@ def collect(download_dir, dest, *, manifest, record_fields, log):
         f.write(log_bytes)
     record = {
         **record_fields, 'schema_version': SCHEMA_RECORD, 'spec': result['spec'],
-        'files': {RESULT_NAME: {'sha256': _sha256(raw_result), 'size_bytes': len(raw_result)},
-                  LOG_NAME: {'sha256': _sha256(log_bytes), 'size_bytes': len(log_bytes)}},
+        'files': {**files, LOG_NAME: {'sha256': _sha256(log_bytes), 'size_bytes': len(log_bytes)}},
         'run_binding': manifest['run_binding'], 'environment': result['environment'],
         'result_status': result['status'], 'stop_reason': result['stop_reason'],
         'selected_epoch': result['selected_epoch'],

@@ -15,7 +15,7 @@ import torch
 from scripts.differentiable_models import build_hetero_graph
 from scripts.gpu_ready_parity import synthetic
 from scripts.gpu_runtime import environment_fingerprint
-from scripts.graph_variants import KG_V1, KG_V2_C, NO_METADATA, SchemaHeteroGNN, build_variant_graph
+from scripts.graph_variants import DESIGNS, KG_V1, KG_V2_C, NO_METADATA, SchemaHeteroGNN, build_variant_graph
 from scripts.vector_trainer import VectorTrainer, fixture_rng
 from scripts.vectorized_models import VectorHeteroGNN
 
@@ -137,3 +137,50 @@ class KGV2CTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DesignTests(unittest.TestCase):
+    """Overfit check designs (docs/kg-gnn-overfit-check-plan.md)."""
+
+    def test_designs_start_from_the_frozen_embeddings_and_drop_only_the_matrices(self):
+        context, _, _, _ = synthetic(6)
+        graph = build_variant_graph(NO_METADATA, context)
+        frozen = dict(SchemaHeteroGNN(graph, 6, CPU).named_parameters())
+        for name, design in DESIGNS.items():
+            with self.subTest(name):
+                params = dict(SchemaHeteroGNN(graph, 6, CPU, design).named_parameters())
+                if design.matrices:
+                    self.assertEqual(list(params), list(frozen))
+                else:
+                    self.assertEqual(sorted(params), sorted(n for n in frozen if n.endswith('_embeddings')))
+                for n, p in params.items():
+                    self.assertTrue(torch.equal(p, frozen[n]), n)
+
+    def test_frozen_design_is_the_default_model(self):
+        context, _, _, targets = synthetic(7)
+        runs = []
+        for model in (SchemaHeteroGNN(build_variant_graph(NO_METADATA, context), 7, CPU),
+                      SchemaHeteroGNN(build_variant_graph(NO_METADATA, context), 7, CPU, DESIGNS['frozen'])):
+            t = trainer(model, targets, 7)
+            losses = [[s['total_loss'] for s in t.train_epoch()['losses']] for _ in range(2)]
+            runs.append((losses, t._parameters()))
+        self.assertEqual(runs[0][0], runs[1][0])
+        for name, value in runs[0][1].items():
+            self.assertTrue(torch.equal(value, runs[1][1][name]), name)
+
+    def test_each_design_changes_the_output_and_trains(self):
+        context, _, _, targets = synthetic(8)
+        graph = build_variant_graph(NO_METADATA, context)
+        outputs = {}
+        for name, design in DESIGNS.items():
+            model = SchemaHeteroGNN(graph, 8, CPU, design)
+            with torch.no_grad():
+                outputs[name] = model.representations()[1]
+            t = trainer(model, targets, 8)
+            before = t.model.product_embeddings.detach().clone()
+            t.train_epoch()
+            self.assertFalse(torch.equal(before, t.model.product_embeddings), name)
+        names = list(outputs)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                self.assertFalse(torch.equal(outputs[a], outputs[b]), (a, b))
