@@ -70,8 +70,21 @@ def _group_metrics(results, warm_pool_size):
     return metrics
 
 
+def _test_history(context, validation_history, records):
+    """Training plus validation items per user, as the accepted evaluator filters at test.
+
+    `validation_history` is `{user: iterable of parent_asin}`. Every known target user must
+    have at least one validation item, as the accepted evaluator requires.
+    """
+    for u, _, _ in records:
+        if u in context.users and not validation_history.get(u):
+            raise ValueError(f'Missing validation history for known target user {u} in test split.')
+    users = set(context.all_rated_history) | set(validation_history)
+    return {u: set(context.all_rated_history.get(u, ())) | set(validation_history.get(u, ())) for u in users}
+
+
 def evaluate_validation(context, users, items, user_table, item_table, targets, *,
-                        chunk_users=1024, tick=None):
+                        chunk_users=1024, tick=None, validation_history=None):
     """Validation report equal to `Evaluator(context).evaluate(targets, model)`.
 
     `users` and `items` give the row order of `user_table` and `item_table`; `items` must
@@ -87,17 +100,21 @@ def evaluate_validation(context, users, items, user_table, item_table, targets, 
         rows = torch.tensor([u_index[u] for u in chunk], dtype=torch.long, device=item_table.device)
         return user_table.index_select(0, rows) @ item_table.T
     return evaluate_scores(context, items, score_users, targets, device=item_table.device,
-                           chunk_users=chunk_users, tick=tick)
+                           chunk_users=chunk_users, tick=tick, validation_history=validation_history)
 
 
 def evaluate_scores(context, items, score_users, targets, *, route_of=None, device='cpu',
-                    chunk_users=1024, tick=None):
+                    chunk_users=1024, tick=None, validation_history=None):
     """Validation report equal to `Evaluator(context).evaluate(targets, scorer)`.
 
     `score_users(user_ids)` returns a users-by-`items` score matrix. `route_of(user_id)`
     gives the scorer's `(route, fallback_reason)` for a user with positive history; the
     default is `('personalized', None)`. Users routed to `'fallback'`, and users without
     positive history, are scored by condition-positive training popularity.
+
+    With `validation_history` (`{user: parent_asins}`), `targets` are test targets and the
+    report equals `Evaluator(context).evaluate(targets, scorer, split='test',
+    validation_history=...)`: each user's training and validation items are filtered.
     """
     if list(items) != list(context.sorted_warm_items):
         raise ValueError('item rows must follow context.sorted_warm_items')
@@ -106,11 +123,15 @@ def evaluate_scores(context, items, score_users, targets, *, route_of=None, devi
     warm_pool = context.warm_items
 
     records = _parse_targets(targets)
+    if validation_history is None:
+        split, filtered = 'validation', context.all_rated_history
+    else:
+        split, filtered = 'test', _test_history(context, validation_history, records)
     counters = defaultdict(int)
     overlapping = defaultdict(int)
     eligible = []
     for u, p, r in records:
-        history = context.all_rated_history.get(u, set())
+        history = filtered.get(u, set())
         reasons = []
         if u not in context.users:
             counters['unknown_users'] += 1
@@ -146,7 +167,7 @@ def evaluate_scores(context, items, score_users, targets, *, route_of=None, devi
             candidate = torch.ones(len(chunk), n_items, dtype=torch.bool, device=device)
             hist_r, hist_c = [], []
             for j, (u, _) in enumerate(chunk):
-                for item in context.all_rated_history.get(u, ()):
+                for item in filtered.get(u, ()):
                     if item in i_index:
                         hist_r.append(j)
                         hist_c.append(i_index[item])
@@ -222,7 +243,7 @@ def evaluate_scores(context, items, score_users, targets, *, route_of=None, devi
     audit_counts = {key: counters[key] for key in
                     ('unknown_users', 'irrelevant_targets', 'cold_targets', 'history_overlaps')}
     return {
-        'split': 'validation',
+        'split': split,
         'condition': context.condition,
         'audit': {
             'total_targets': total, 'eligible_users': n_eligible, 'excluded_targets': excluded,
@@ -240,11 +261,14 @@ def evaluate_scores(context, items, score_users, targets, *, route_of=None, devi
     }
 
 
-def evaluate_model(model, targets, *, chunk_users=1024):
-    """Validation report for a vectorized model, using one unmasked representation pass."""
+def evaluate_model(model, targets, *, chunk_users=1024, validation_history=None):
+    """Validation report for a vectorized model, using one unmasked representation pass.
+
+    With `validation_history`, the test report: see `evaluate_scores`.
+    """
     graph = model.graph
     items = graph.products if hasattr(graph, 'products') else graph.warm_items
     with torch.no_grad():
         user_table, item_table = model.representations()
     return evaluate_validation(graph.context, graph.users, items, user_table, item_table,
-                               targets, chunk_users=chunk_users)
+                               targets, chunk_users=chunk_users, validation_history=validation_history)
