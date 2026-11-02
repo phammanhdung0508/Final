@@ -259,3 +259,30 @@ Reading (validation only):
 Limits: validation only, Musical_Instruments only; the design was chosen after seeing
 validation results. Test results need the RQ freeze and the test run, each with its own
 approval, and a decision on whether this variant joins the test line-up.
+
+## RQ2 preview on validation (2026-11-02)
+
+The user was not satisfied with the small overall effect of the facts and agreed to check
+RQ2 on validation before freezing: "ok you can go with B, then A." CPU only, no training,
+no test data. Every model was re-scored from its saved model or exact scorer and
+reproduced its recorded validation NDCG@10. Learned models use per-user NDCG@10 averaged
+over seeds 42, 2026 and 3407. Intervals: paired bootstrap, 1,000 resamples, seed 12345.
+Records: `data/reports/rq2-validation-check-v1/` (results, script, logs). The first two
+attempts stopped without results: a script bug, then a low-memory stop by the session.
+
+Facts effect (same model with facts minus without), by training purchases:
+
+| Purchases | Old KG + GNN, all | Old KG + GNN, ≥4 | New KG + GNN, all | New KG + GNN, ≥4 |
+|---|---|---|---|---|
+| 3 | +13%, real | +18%, real | −1%, unclear | **+6%, real** |
+| 4–5 | +10%, real | +12%, real | −2%, unclear | +3%, unclear |
+| 6–9 | +11%, real | +12%, real | +2%, unclear | +1%, unclear |
+| 10+ | +3%, unclear | +11%, real | +3%, unclear | +4%, unclear |
+
+"Real" means the 95% interval excludes zero. New KG + GNN against LightGCN: within ±6% in
+every group, no interval excludes zero except all ratings overall (−2%). KG-only is below
+Popularity in every group.
+
+Reading (inference): the facts help short-history shoppers most, as RQ2 expects, clearly
+for the old model and, with ratings ≥4, for the new one at 3 purchases. These are
+validation results on models chosen with validation; the test answers RQ2.
