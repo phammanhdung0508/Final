@@ -226,6 +226,34 @@ class EvaluationParityTests(unittest.TestCase):
             for key, value in expected['overall_metrics'].items():
                 self.assertAlmostEqual(actual['overall_metrics'][key], value, places=12)
 
+    def test_test_split_report_matches_the_accepted_evaluator(self):
+        for seed in (42, 2026):
+            for condition in ('all_ratings', 'rating_ge_4'):
+                context, _, _, targets = synthetic(seed, condition)
+                users, items = sorted(context.users), context.sorted_warm_items
+                gen = torch.Generator().manual_seed(seed)
+                ut, it = torch.randn(len(users), 64, generator=gen), torch.randn(len(items), 64, generator=gen)
+                # Half the users get their test target as a validation item, which the filter must drop.
+                validation = {u: [t if i % 2 else items[i % len(items)]]
+                              for i, (u, t, _) in enumerate(targets) if u in context.users}
+                expected = Evaluator(context).evaluate(
+                    copy.deepcopy(targets), TableScorer(users, items, ut, it), split='test',
+                    validation_history={u: list(v) for u, v in validation.items()})
+                for chunk in (1, 1024):
+                    actual = evaluate_validation(context, users, items, ut, it, targets, chunk_users=chunk,
+                                                 validation_history=validation)
+                    self.assertEqual(actual, expected)
+                self.assertEqual(actual['split'], 'test')
+                self.assertGreater(actual['audit']['history_overlaps'],
+                                   evaluate_validation(context, users, items, ut, it, targets)['audit']['history_overlaps'])
+
+    def test_test_split_requires_validation_history_for_known_users(self):
+        context, _, _, targets = synthetic(42)
+        users, items = sorted(context.users), context.sorted_warm_items
+        with self.assertRaises(ValueError):
+            evaluate_validation(context, users, items, torch.zeros(len(users), 64), torch.zeros(len(items), 64),
+                                targets, validation_history={})
+
     def test_non_finite_candidate_score_raises(self):
         context, _, _, targets = synthetic(42, 'all_ratings')
         users, items = sorted(context.users), context.sorted_warm_items

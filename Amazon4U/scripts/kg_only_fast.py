@@ -190,14 +190,15 @@ class FastKGOnly:
         return score_users, route_of
 
 
-def evaluate_kg_only(fast, mixture, targets, *, chunk_users=256):
+def evaluate_kg_only(fast, mixture, targets, *, chunk_users=256, validation_history=None):
     score_users, route_of = fast.ranker(mixture)
     return evaluate_scores(fast.context, fast.items, score_users, targets, route_of=route_of,
-                           chunk_users=chunk_users)
+                           chunk_users=chunk_users, validation_history=validation_history)
 
 
-def evaluate_popularity(context, targets, *, chunk_users=256):
+def evaluate_popularity(context, targets, *, chunk_users=256, validation_history=None):
     items = context.sorted_warm_items
     popularity = torch.tensor([float(context.popularity.get(p, 0)) for p in items], dtype=DTYPE)
     return evaluate_scores(context, items, lambda users: popularity.expand(len(users), -1), targets,
-                           route_of=lambda u: ('non_personalized', None), chunk_users=chunk_users)
+                           route_of=lambda u: ('non_personalized', None), chunk_users=chunk_users,
+                           validation_history=validation_history)
