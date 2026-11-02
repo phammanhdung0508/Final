@@ -286,3 +286,30 @@ Popularity in every group.
 Reading (inference): the facts help short-history shoppers most, as RQ2 expects, clearly
 for the old model and, with ratings ≥4, for the new one at 3 purchases. These are
 validation results on models chosen with validation; the test answers RQ2.
+
+## RQ1 and RQ3 preview on validation (2026-11-02)
+
+The user agreed to write the RQ1 and RQ3 counting code and test it on validation ("Ok you
+can start step 1"). CPU only, no test data. Counting rules: `scripts/rq_behaviour.py`
+(definitions from `docs/research-questions.md`). On the training-data benchmark it
+reproduces the agreed numbers exactly: 19.1% and 33.2% same type, 13,016 loyal shoppers,
+22.2% next purchase from a past brand. Every model reproduced its recorded validation
+metrics. Records: `data/reports/rq13-validation-check-v1/`. Shares are over each top-10;
+learned models are averaged over 3 seeds.
+
+| Model | Same type, all / ≥4 | Past brand, loyal 2+ (all) | Past brand, others (all) |
+|---|---|---|---|
+| Actual next purchase | 21.5% / 21.7% | 20.8% | 10.0% |
+| Popularity | 9.2% / 9.7% | 9.6% | 4.8% |
+| KG-only | 86.7% / 86.2% | 94.4% | 74.8% |
+| LightGCN | 24.3% / 23.2% | 19.5% | 9.3% |
+| KG + GNN | 19.7% / 20.4% | 15.9% | 7.7% |
+| KG + GNN, no facts | 13.5% / 13.7% | 11.3% | 5.5% |
+| New KG + GNN | 31.6% / 31.3% | 31.0% | 15.2% |
+| New KG + GNN, no facts | 23.1% / 22.1% | 18.8% | 8.9% |
+
+Reading (inference): the facts push both KG + GNN models toward the user's past types and
+brands (+6 to +9 points same type, +5 to +12 points past brand). The new KG + GNN
+overshoots the actual rates; KG-only recommends almost only past types and brands. Every
+learned model recommends past brands about twice as often to loyal shoppers, as actual
+shoppers do, including LightGCN, which has no KG. No intervals yet; the test adds them.
