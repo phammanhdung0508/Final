@@ -323,3 +323,18 @@ and the [learning-rate amendment](learning-rate-tuning-amendment.md).
 - **The lifecycle state is unchanged.** It stays `IMPLEMENTATION_REGRESSION_VERIFICATION`.
 - **Nothing is authorized.** Training, profiling and deployment authorizations are
   unchanged: none, none and `NOT_AUTHORIZED`.
+
+### User-approved v2.2.0 freeze (2026-11-02)
+
+`amazon4u-protocol-v2.2.0` is a minor amendment that adds experiments. The user wrote "Ok
+you can lock the comparison list and test". It freezes, before any test result:
+
+- the research questions ([`research-questions.md`](research-questions.md));
+- the final test line-up, comparisons and RQ measures ([`final-test-plan.md`](final-test-plan.md),
+  `configs/final-test-plan.json`), including the labelled no-matrices KG + GNN chosen
+  after validation;
+- the research-training and no-matrices training amendments.
+
+The v2.1.0 snapshot and manifest are unchanged and named as predecessor. The lifecycle
+state is unchanged. The approval also covers one local-CPU test run on
+Musical_Instruments; it does not authorize training, other categories or deployment.

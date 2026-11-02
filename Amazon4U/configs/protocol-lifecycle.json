@@ -22,7 +22,7 @@
     },
     "new_implementation_verification_experiment_or_deployment_authority": false
   },
-  "protocol_version": "amazon4u-protocol-v2.1.0",
+  "protocol_version": "amazon4u-protocol-v2.2.0",
   "lifecycle_state": "IMPLEMENTATION_REGRESSION_VERIFICATION",
   "decision_status": "step_3c_differentiable_models_graphs_integrated_regression_verified_execution_pending",
   "execution_revision": null,
@@ -872,7 +872,7 @@
   "deployment_decision": "NOT_AUTHORIZED",
   "profiling_scope": null,
   "comparative_training_scope": null,
-  "baseline_manifest": "configs/protocols/v2.1.0/baseline-manifest.json",
+  "baseline_manifest": "configs/protocols/v2.2.0/baseline-manifest.json",
   "documentation": "docs/protocol-lifecycle.md",
   "lifecycle_order": [
     "DRAFT",
@@ -1108,7 +1108,33 @@
       "deployment_decision": "NOT_AUTHORIZED"
     },
 
-{"event":"learning_rate_tuning_and_execution_choices_amendment","from_state":"IMPLEMENTATION_REGRESSION_VERIFICATION","to_state":"IMPLEMENTATION_REGRESSION_VERIFICATION","prior_protocol_version":"amazon4u-protocol-v2.0.0","protocol_version":"amazon4u-protocol-v2.1.0","version_bump":"minor_substantive_methodological_amendment","approval":"user_approved_option_A_learning_rate_grid_seed_42_trial_reuse_every_epoch_validation_and_three_execution_choices_2026-10-26","user_words":["ok, i agreed. Option A as your recommend look good to me.","1. seed 42 is ok to me. 2. yes, wining tuning should count as a final run. 3. oh, yes please use validation every epoch.","1, 2, 3 OK"],"amendment_documents":["docs/learning-rate-tuning-amendment.md","docs/training-semantics.md"],"baseline_manifest":"configs/protocols/v2.1.0/baseline-manifest.json","prior_baseline_manifest":"configs/protocols/v2.0.0/baseline-manifest.json","heldout_model_results_exposed":false,"comparative_or_tuning_results_exposed":false,"profiling_or_training_authorized_by_event":false,"deployment_decision":"NOT_AUTHORIZED"}
-
+{"event":"learning_rate_tuning_and_execution_choices_amendment","from_state":"IMPLEMENTATION_REGRESSION_VERIFICATION","to_state":"IMPLEMENTATION_REGRESSION_VERIFICATION","prior_protocol_version":"amazon4u-protocol-v2.0.0","protocol_version":"amazon4u-protocol-v2.1.0","version_bump":"minor_substantive_methodological_amendment","approval":"user_approved_option_A_learning_rate_grid_seed_42_trial_reuse_every_epoch_validation_and_three_execution_choices_2026-10-26","user_words":["ok, i agreed. Option A as your recommend look good to me.","1. seed 42 is ok to me. 2. yes, wining tuning should count as a final run. 3. oh, yes please use validation every epoch.","1, 2, 3 OK"],"amendment_documents":["docs/learning-rate-tuning-amendment.md","docs/training-semantics.md"],"baseline_manifest":"configs/protocols/v2.1.0/baseline-manifest.json","prior_baseline_manifest":"configs/protocols/v2.0.0/baseline-manifest.json","heldout_model_results_exposed":false,"comparative_or_tuning_results_exposed":false,"profiling_or_training_authorized_by_event":false,"deployment_decision":"NOT_AUTHORIZED"},
+    {
+      "event": "final_test_plan_and_research_questions_freeze",
+      "from_state": "IMPLEMENTATION_REGRESSION_VERIFICATION",
+      "to_state": "IMPLEMENTATION_REGRESSION_VERIFICATION",
+      "prior_protocol_version": "amazon4u-protocol-v2.1.0",
+      "protocol_version": "amazon4u-protocol-v2.2.0",
+      "version_bump": "minor_approved_experiment_additions",
+      "approval": "user_approved_comparison_list_freeze_and_final_test_2026-11-02",
+      "user_words": [
+        "Ok you can lock the comparison list and test"
+      ],
+      "amendment_documents": [
+        "docs/final-test-plan.md",
+        "configs/final-test-plan.json",
+        "docs/research-questions.md",
+        "configs/research-training-amendment.json",
+        "configs/nomatrix-training-amendment.json"
+      ],
+      "baseline_manifest": "configs/protocols/v2.2.0/baseline-manifest.json",
+      "prior_baseline_manifest": "configs/protocols/v2.1.0/baseline-manifest.json",
+      "heldout_model_results_exposed": false,
+      "comparative_or_tuning_results_exposed": true,
+      "comparative_results_note": "validation results only, recorded in the amendment documents",
+      "profiling_or_training_authorized_by_event": false,
+      "final_test_authorized_by_user": "Musical_Instruments, local CPU, run once",
+      "deployment_decision": "NOT_AUTHORIZED"
+    }
   ]
 }

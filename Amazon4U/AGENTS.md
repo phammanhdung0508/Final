@@ -20,7 +20,8 @@ Keep this section short and edit it in place. Record phase results in
 `data/reports/*/review.json`, not here. Earlier status and phase history is in
 `docs/agents-history.md` and grants no current authority.
 
-- Protocol `amazon4u-protocol-v2.1.0`, lifecycle state
+- Protocol `amazon4u-protocol-v2.2.0` (final test plan frozen 2026-11-02,
+  `docs/final-test-plan.md`), lifecycle state
   `IMPLEMENTATION_REGRESSION_VERIFICATION`. A state or version change, graph build,
   audit or accepted milestone is not permission to train. See
   `docs/protocol-lifecycle.md` and `configs/protocol-lifecycle.json`.

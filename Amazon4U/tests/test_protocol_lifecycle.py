@@ -7,6 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 V2_0_MANIFEST_SHA256 = "f1ce495923f58a15c1c6a0574b88e6b0d343ffad1594d66e7f752d39a50a6743"
+V2_1_MANIFEST_SHA256 = "c5d505e02451cc3153c58d2cfd9627c2804ca85a7821df2a1ac243af02a6e22e"
 
 
 class ProtocolLifecycleTests(unittest.TestCase):
@@ -110,9 +111,30 @@ class ProtocolLifecycleTests(unittest.TestCase):
         self.assertEqual(semantics["pending_choices"], [])
         self.assertNotIn("BPR_MF", json.dumps(semantics))
 
+    def test_v2_2_freezes_the_final_test_plan_and_preserves_v2_1(self):
+        self.assertEqual(self.record["protocol_version"], "amazon4u-protocol-v2.2.0")
+        self.assertEqual(self.record["baseline_manifest"], "configs/protocols/v2.2.0/baseline-manifest.json")
+        prior_path = ROOT / "configs/protocols/v2.1.0/baseline-manifest.json"
+        self.assertEqual(hashlib.sha256(prior_path.read_bytes()).hexdigest(), V2_1_MANIFEST_SHA256)
+        current = json.loads((ROOT / self.record["baseline_manifest"]).read_text())
+        self.assertEqual(current["predecessor_manifest_sha256"], V2_1_MANIFEST_SHA256)
+        self.assertFalse(current["heldout_model_results_exposed"])
+        sources = {e["source_path"] for e in current["files"]}
+        self.assertTrue({e["source_path"] for e in json.loads(prior_path.read_text())["files"]} <= sources)
+        self.assertTrue({"configs/final-test-plan.json", "docs/final-test-plan.md", "docs/research-questions.md"} <= sources)
+        plan = json.loads((ROOT / "configs/final-test-plan.json").read_text())
+        self.assertEqual(plan["contrasts"]["core_frozen_v2_1_0"],
+                         [[c["left"].replace("Heterogeneous KG+GNN", "KG + GNN"), c["right"]] for c in
+                          json.loads((ROOT / "configs/reproducibility.json").read_text())["bootstrap"]["predeclared_comparisons"]])
+        self.assertEqual((plan["bootstrap"]["replicates"], plan["bootstrap"]["seed"]), (10000, 12345))
+        event = self.record["history"][-1]
+        self.assertEqual((event["prior_protocol_version"], event["protocol_version"]),
+                         ("amazon4u-protocol-v2.1.0", "amazon4u-protocol-v2.2.0"))
+        self.assertFalse(event["heldout_model_results_exposed"])
+        self.assertFalse(event["profiling_or_training_authorized_by_event"])
+
     def test_v2_1_amendment_preserves_the_v2_0_baseline(self):
-        self.assertEqual(self.record["protocol_version"], "amazon4u-protocol-v2.1.0")
-        self.assertEqual(self.record["baseline_manifest"], "configs/protocols/v2.1.0/baseline-manifest.json")
+        v2_1 = ROOT / "configs/protocols/v2.1.0/baseline-manifest.json"
         prior_path = ROOT / "configs/protocols/v2.0.0/baseline-manifest.json"
         self.assertEqual(hashlib.sha256(prior_path.read_bytes()).hexdigest(), V2_0_MANIFEST_SHA256)
         prior = json.loads(prior_path.read_text())
@@ -121,15 +143,15 @@ class ProtocolLifecycleTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(content).hexdigest(), entry["sha256"])
         prior_semantics = json.loads((prior_path.parent / "snapshot/configs/training-semantics.json").read_text())
         self.assertEqual(prior_semantics["learned_model_training_recipe"]["learning_rate"], 0.001)
-        current = json.loads((ROOT / self.record["baseline_manifest"]).read_text())
+        current = json.loads(v2_1.read_text())
         self.assertEqual(current["predecessor_manifest"], "configs/protocols/v2.0.0/baseline-manifest.json")
         self.assertEqual(current["predecessor_manifest_sha256"], V2_0_MANIFEST_SHA256)
         self.assertFalse(current["heldout_model_results_exposed"])
         self.assertTrue({e["source_path"] for e in prior["files"]} <= {e["source_path"] for e in current["files"]})
         for entry in current["files"]:
-            self.assertEqual((ROOT / entry["source_path"]).read_bytes(),
-                             (ROOT / self.record["baseline_manifest"]).parent.joinpath(entry["snapshot_path"]).read_bytes())
-        event = self.record["history"][-1]
+            content = v2_1.parent.joinpath(entry["snapshot_path"]).read_bytes()
+            self.assertEqual(hashlib.sha256(content).hexdigest(), entry["sha256"])
+        event = self.record["history"][-2]
         self.assertEqual((event["prior_protocol_version"], event["protocol_version"]),
                          ("amazon4u-protocol-v2.0.0", "amazon4u-protocol-v2.1.0"))
         self.assertFalse(event["heldout_model_results_exposed"])

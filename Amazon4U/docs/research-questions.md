@@ -3,9 +3,10 @@
 > **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
 
 Status: **agreed in discussion with the user (2026-10-30)**. The user asked to "write it
-down, with example and decision why RQ are being choose". Not yet frozen into a protocol
-snapshot. Freezing happens before the test run, which still needs its own approval. The
-short version is in the README under "Research questions".
+down, with example and decision why RQ are being choose". **Frozen in
+`amazon4u-protocol-v2.2.0` on 2026-11-02**, before any test result; how each question is
+measured on test is in [`final-test-plan.md`](final-test-plan.md). The short version is in
+the README under "Research questions".
 
 The goal, in the user's words: to learn what a knowledge graph (KG) does in a
 recommendation system. Each question must be unanswered today, measurable with this
