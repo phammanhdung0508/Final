@@ -69,6 +69,7 @@ File-name prefixes also group docs: `checkpoint-*`, `o-offline-*`, `training-har
 | Doc | What it is | Status |
 |---|---|---|
 | [final-test-plan.md](final-test-plan.md) | Frozen final test: models, comparisons, RQ measures (v2.2.0) | current |
+| [final-test-results.md](final-test-results.md) | Final test results and answers to the main question and RQ1 to RQ3 | current |
 | [research-training-plan.md](research-training-plan.md) | Plan to train KG + GNN on the extended graph and with no facts (done, validation only) | current |
 | [kg-gnn-gap-diagnosis.md](kg-gnn-gap-diagnosis.md) | Why KG + GNN scores below LightGCN (findings) | current |
 | [kg-gnn-overfit-check-plan.md](kg-gnn-overfit-check-plan.md) | 3-run check of why KG + GNN overfits, and the 20-run no-matrices training (done, validation only) | current |
