@@ -106,6 +106,11 @@ shoppers do. Facts raise the past-brand share for loyal shoppers (+4.7 / +2.7 po
 KG + GNN, +12.2 / +14.3 for the new design, intervals above zero). The new design
 overshoots: 31% against a real 17 to 18%.
 
+## Not answered here
+
+Recommending products with no sales yet is recorded as a possible future question, not a
+next step: [`rq4-new-product-proposal.md`](rq4-new-product-proposal.md).
+
 ## In one sentence
 
 On this data, the KG makes recommendations look more like what a shopper already bought
