@@ -18,6 +18,7 @@ import os
 import re
 import stat
 import subprocess
+import time
 import uuid
 from pathlib import Path
 
@@ -36,6 +37,10 @@ MAX_LOG_BYTES = 4 * 1024 * 1024
 MAX_MESSAGE_CHARS = 500
 _PUSHED = re.compile(r'Kernel version (\d+) successfully pushed\.  Please check progress at (\S+)')
 _REFUSED_PREFIXES = ('Kernel push error', 'The following are not valid')
+# CLI 2.2.5 printed this for pushes Kaggle had accepted (attention-training-v1 runs 1 and 4);
+# the kernel's version 1 then exists, so the push is answered by status, never by a re-push.
+CANCELED_PUSH = 'Kernel push error: The operation was canceled.'
+ADOPT_TRIES, ADOPT_WAIT_SECONDS = 3, 20
 
 
 def _message(out):
@@ -73,6 +78,14 @@ class KaggleCliTransport:
         except subprocess.TimeoutExpired as exc:
             raise SubmissionUnknownError('kernels push timed out after the request may have been sent') from exc
         lines = [line.strip() for line in out.stdout.splitlines()]
+        if CANCELED_PUSH in [line.strip() for line in (out.stdout + out.stderr).splitlines()]:
+            self.adopt(f'{owner}/{slug}')
+            return {
+                'returncode': 0, 'owner': owner, 'slug': slug, 'acknowledged_version': 1,
+                'version_ref': f'{owner}/{slug}/v1', 'timeout': timeout, 'accelerator': accelerator,
+                'plan_digest': plan_digest, 'url': f'https://www.kaggle.com/code/{owner}/{slug}',
+                'acknowledged_by': 'status_after_canceled_push',
+            }
         if out.returncode != 0 or any(line.startswith(_REFUSED_PREFIXES) for line in lines):
             return {'returncode': out.returncode or 1, 'error': _message(out), 'acknowledged_version': None}
         pushed = [m for m in map(_PUSHED.fullmatch, lines) if m]
@@ -87,19 +100,38 @@ class KaggleCliTransport:
             'plan_digest': plan_digest, 'url': pushed[0].group(2),
         }
 
-    def status(self, kernel_ref, version=None):
-        try:
-            acknowledged = self._known(kernel_ref)
-            versioned = f'{kernel_ref}/{acknowledged}'
-            out = self._call('kernels', 'status', versioned)
-        except (Amazon4UError, subprocess.TimeoutExpired) as exc:
-            return {'returncode': 1, 'error': str(exc)[:MAX_MESSAGE_CHARS]}
+    def _status_token(self, versioned):
+        """The O-OFFLINE status token of `<owner>/<slug>/<n>`, or the CLI's message as an error."""
+        out = self._call('kernels', 'status', versioned)
         line = re.compile(rf'{re.escape(versioned)} has status "KernelWorkerStatus\.([A-Z_]+)"')
         found = [m.group(1) for m in map(line.fullmatch, map(str.strip, out.stdout.splitlines())) if m]
         if out.returncode != 0 or len(found) != 1 or found[0] not in STATUS_TOKENS:
-            return {'returncode': 1, 'error': _message(out)}
-        return {'returncode': 0, 'status': STATUS_TOKENS[found[0]], 'version': acknowledged,
-                'kernel_ref': kernel_ref}
+            raise Amazon4UError(_message(out))
+        return STATUS_TOKENS[found[0]]
+
+    def adopt(self, kernel_ref, *, sleep=time.sleep):
+        """Answer for version 1 of a fresh-slug kernel Kaggle holds without an acknowledged push.
+
+        Raises SubmissionUnknownError when Kaggle does not show that version, so the run fails
+        without a re-push."""
+        for attempt in range(ADOPT_TRIES):
+            try:
+                token = self._status_token(f'{kernel_ref}/1')
+            except (Amazon4UError, subprocess.TimeoutExpired) as exc:
+                if attempt + 1 == ADOPT_TRIES:
+                    raise SubmissionUnknownError(f'{kernel_ref}/1 is not shown by Kaggle: {exc}') from exc
+                sleep(ADOPT_WAIT_SECONDS)
+            else:
+                self._versions[kernel_ref] = 1
+                return token
+
+    def status(self, kernel_ref, version=None):
+        try:
+            acknowledged = self._known(kernel_ref)
+            token = self._status_token(f'{kernel_ref}/{acknowledged}')
+        except (Amazon4UError, subprocess.TimeoutExpired) as exc:
+            return {'returncode': 1, 'error': str(exc)[:MAX_MESSAGE_CHARS]}
+        return {'returncode': 0, 'status': token, 'version': acknowledged, 'kernel_ref': kernel_ref}
 
     def download_outputs(self, kernel_ref, parent):
         """Download into a new private directory under `parent`; return its path."""

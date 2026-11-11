@@ -19,7 +19,8 @@ from multiautoresearch.adapters.amazon4u import Amazon4UError, SubmissionUnknown
 from multiautoresearch.adapters.amazon4u_gpu import (
     ROOT, SCHEMA_APPROVAL, build_bundle, collect_gpu_outputs, launch, load_bundle,
 )
-from multiautoresearch.adapters.amazon4u_kaggle import KaggleCliTransport
+from multiautoresearch.adapters import amazon4u_kaggle
+from multiautoresearch.adapters.amazon4u_kaggle import CANCELED_PUSH, KaggleCliTransport
 from scripts.gpu_ready_parity import bundle_digest, plan_digest
 from scripts.gpu_runtime import EXPECTED_DETERMINISM
 
@@ -35,6 +36,9 @@ elif a[:2] == ["kernels", "push"]:
     time.sleep(s.get("push_sleep", 0))
     print(s["push_stdout"])
     sys.exit(s.get("push_rc", 0))
+elif a[:2] == ["kernels", "status"] and s.get("status_missing"):
+    print("403 Client Error: Permission 'kernels.get' was denied")
+    sys.exit(1)
 elif a[:2] == ["kernels", "status"]:
     n = sum('"status"' in line for line in open(s["calls"])) - 1
     print('%s has status "%s"' % (a[2], s["statuses"][min(n, len(s["statuses"]) - 1)]))
@@ -173,6 +177,22 @@ class TransportTests(GpuReadyCase):
                     fake.transport(command_timeout=1).push(self.bundle, timeout=1800,
                                                            accelerator='x', plan_digest='d')
                 shutil.rmtree(self.case / 'cli')
+
+    def test_canceled_push_that_kaggle_holds_is_answered_by_its_status(self):
+        fake = self.cli(push_stdout=CANCELED_PUSH, push_rc=1)
+        t = fake.transport()
+        receipt = t.push(self.bundle, timeout=1800, accelerator='x', plan_digest='d')
+        ref = self.manifest['kernel_ref']
+        self.assertEqual((receipt['returncode'], receipt['acknowledged_version'], receipt['version_ref'],
+                          receipt['acknowledged_by']), (0, 1, ref + '/v1', 'status_after_canceled_push'))
+        self.assertEqual(t.status(ref)['version'], 1)
+        self.assertEqual(len(fake.calls('push')), 1)
+
+    def test_canceled_push_that_kaggle_does_not_show_is_submission_unknown(self):
+        fake = self.cli(push_stdout=CANCELED_PUSH, push_rc=1, status_missing=True)
+        with patch.object(amazon4u_kaggle, 'ADOPT_WAIT_SECONDS', 0), self.assertRaises(SubmissionUnknownError):
+            fake.transport().push(self.bundle, timeout=1800, accelerator='x', plan_digest='d')
+        self.assertEqual((len(fake.calls('push')), len(fake.calls('status'))), (1, amazon4u_kaggle.ADOPT_TRIES))
 
     def test_status_maps_exact_tokens_only(self):
         ref = self.manifest['kernel_ref']

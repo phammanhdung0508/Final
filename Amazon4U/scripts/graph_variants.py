@@ -66,11 +66,21 @@ class Design:
     matrices: bool = True
     relu: bool = True
     layer_mean: bool = False
+    attention: bool = False
+
+    def __post_init__(self):
+        if self.attention and self.matrices:
+            raise ValueError('attention is defined only for the no-matrices design')
 
 
 DESIGNS = {'frozen': Design(), 'no_matrices': Design(matrices=False),
            'no_matrices_no_relu': Design(matrices=False, relu=False),
            'lightgcn_like': Design(matrices=False, relu=False, layer_mean=True)}
+# Kept apart from DESIGNS, whose tests require every design to change the no-metadata output;
+# attention cannot, by construction (docs/attention-variant-plan.md).
+ATTENTION_DESIGNS = {'no_matrices_attention': Design(matrices=False, attention=True)}
+ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS
+BUYER_BUCKETS = ((1, 2), (3, 9), (10, None))
 
 
 class VariantGraph:
@@ -163,6 +173,20 @@ class SchemaHeteroGNN(nn.Module):
             self.relation_weights_l0, self.relation_weights_l1 = rel_w[0], rel_w[1]
             self.self_weights_l0, self.self_biases_l0 = self_w[0], self_b[0]
             self.self_weights_l1, self.self_biases_l1 = self_w[1], self_b[1]
+        if design.attention:
+            attn_gen = torch.Generator(device='cpu').manual_seed(init_seed)
+            self.attention_l0, self.attention_l1 = nn.ParameterDict(), nn.ParameterDict()
+            for layer in (0, 1):
+                params = getattr(self, f'attention_l{layer}')
+                for t in self.node_types:
+                    if not self.incoming[t]:
+                        continue
+                    w = torch.empty(EMBEDDING_DIM, EMBEDDING_DIM, dtype=torch.float32)
+                    torch.nn.init.xavier_uniform_(w, gain=1.0, generator=attn_gen)
+                    params[f'{t}_w'] = nn.Parameter(w.to(device))
+                    params[f'{t}_b'] = nn.Parameter(torch.zeros(EMBEDDING_DIM, device=device))
+                    # Zero query: every score starts at 0, so the first weights are equal.
+                    params[f'{t}_q'] = nn.Parameter(torch.zeros(EMBEDDING_DIM, device=device))
         for name, value in self.named_parameters():
             _check_finite(value.detach(), name)
         self.counts = {t: len(graph.node_ids[t]) for t in self.node_types}
@@ -188,7 +212,9 @@ class SchemaHeteroGNN(nn.Module):
             edges[rel] = (src[keep], dst[keep])
         return edges
 
-    def forward(self, mask_keys: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+    def forward(self, mask_keys: Optional[torch.Tensor] = None,
+                record: Optional[dict] = None) -> Dict[str, torch.Tensor]:
+        """Node representations; with attention, `record` receives each layer's relation weights."""
         edges = self._masked_edges(mask_keys)
         device = self.user_embeddings.device
         stats = {}
@@ -207,6 +233,10 @@ class SchemaHeteroGNN(nn.Module):
                 self_b = getattr(self, f'self_biases_l{layer}')
             nxt = {}
             for t in self.node_types:
+                if self.design.attention:
+                    z = h[t] + self._attend(layer, t, h, edges, stats, record)
+                    nxt[t] = F.relu(z) if relu else z
+                    continue
                 z = F.linear(h[t], self_w[t], self_b[t]) if matrices else h[t]
                 messages = torch.zeros_like(z)
                 for rel in self.incoming[t]:
@@ -224,6 +254,48 @@ class SchemaHeteroGNN(nn.Module):
         for t in self.node_types:
             _check_finite(h[t], f'forward representation for {t}')
         return h
+
+    def _attend(self, layer, t, h, edges, stats, record):
+        rels = self.incoming[t]
+        if not rels:
+            return torch.zeros_like(h[t])
+        means, active = [], []
+        for rel in rels:
+            src, dst = edges[rel]
+            total = torch.zeros_like(h[t]).index_add(0, dst, h[self.relation_types[rel][0]].index_select(0, src))
+            denom, is_active = stats[rel]
+            means.append(total / denom)
+            active.append(is_active.squeeze(1) > 0)
+        means, active = torch.stack(means), torch.stack(active)
+        params = getattr(self, f'attention_l{layer}')
+        scores = torch.tanh(F.linear(means, params[f'{t}_w'], params[f'{t}_b'])) @ params[f'{t}_q']
+        none_active = ~active.any(dim=0, keepdim=True)
+        scores = scores.masked_fill(~active, float('-inf')).masked_fill(none_active, 0.0)
+        weights = torch.softmax(scores, dim=0) * active
+        if record is not None:
+            record[(layer, t)] = (rels, weights.detach())
+        return (weights.unsqueeze(-1) * means).sum(dim=0)
+
+    def attention_summary(self):
+        """Mean learned relation weights per layer and node type, and for products by buyer count."""
+        record = {}
+        with torch.no_grad():
+            self.forward(None, record=record)
+        buyers = torch.bincount(self.edges['rated'][1], minlength=self.counts['Product']).cpu()
+        summary = {}
+        for (layer, t), (rels, weights) in sorted(record.items()):
+            weights = weights.cpu()
+            groups = {'all': weights.sum(dim=0) > 0}
+            if t == 'Product':
+                for lo, hi in BUYER_BUCKETS:
+                    in_bucket = (buyers >= lo) & (buyers <= hi if hi is not None else True)
+                    groups[f'{lo}+' if hi is None else f'{lo}-{hi}'] = groups['all'] & in_bucket
+            summary.setdefault(f'layer_{layer}', {})[t] = {
+                name: {'nodes': int(sel.sum()),
+                       'mean_weight': {r: float(weights[i][sel].mean()) if sel.any() else None
+                                       for i, r in enumerate(rels)}}
+                for name, sel in groups.items()}
+        return summary
 
     def representations(self):
         h = self.forward(None)

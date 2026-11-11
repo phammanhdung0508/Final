@@ -32,7 +32,7 @@ import torch
 
 from scripts import graph_facts
 from scripts.checkpoint_real_data import HETERO, _fixture, _settings
-from scripts.graph_variants import DESIGNS, KG_V1, KG_V2_C, NO_METADATA, SCHEMAS, SchemaHeteroGNN, \
+from scripts.graph_variants import ALL_DESIGNS, KG_V1, KG_V2_C, NO_METADATA, SCHEMAS, SchemaHeteroGNN, \
     build_variant_graph
 from scripts.kg_v2_validation import per_user_ndcg
 from scripts.profiling_data import ProfilingData
@@ -77,7 +77,7 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
     start = clock()
     data = ProfilingData(data_dir, manifest_sha256)
     vg = variant_graph(data, graph, condition, facts_dir, facts_sha256)
-    trainer = VectorTrainer(SchemaHeteroGNN(vg, seed, device, DESIGNS[design]), data.validation_targets(),
+    trainer = VectorTrainer(SchemaHeteroGNN(vg, seed, device, ALL_DESIGNS[design]), data.validation_targets(),
                             rng=campaign_rng(seed, device, learning_rate), batch_size=BATCH_SIZE[HETERO],
                             validation_frequency=1, fingerprint=fingerprint, determinism=determinism,
                             learning_rate=learning_rate)
@@ -109,14 +109,22 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
     model = None
     if model_out is not None and status == 'run_complete' and trainer.best_model is not None:
         model = save_model(trainer.best_model, model_out)
-    return {'schema_version': SCHEMA, 'plan': 'docs/kg-gnn-graph-check-plan.md', 'status': status,
+    attention = {}
+    if ALL_DESIGNS[design].attention and trainer.best_model is not None:
+        with torch.no_grad():
+            for name, p in trainer.model.named_parameters():
+                p.copy_(trainer.best_model['parameters'][name])
+        attention = {'attention': {'epoch': trainer.best_model['epoch'],
+                                   'weights': trainer.model.attention_summary()}}
+    plan = 'docs/attention-variant-plan.md' if ALL_DESIGNS[design].attention else 'docs/kg-gnn-graph-check-plan.md'
+    return {'schema_version': SCHEMA, 'plan': plan, 'status': status,
             'spec': spec, 'environment': fingerprint, 'determinism': determinism, 'graph_counts': graph_counts,
             'split': 'validation', 'test_execution': 'not_run_test_split_not_loaded',
             'stop_reason': trainer.selection.state.get('stop_reason'), 'epochs_run': len(epochs),
             'epochs': epochs, 'elapsed_seconds': clock() - start,
             'selected_epoch': selected and selected['epoch'],
             'selected_validation': selected and selected['overall_metrics'],
-            'ndcg': selected and selected['ndcg']} | ({} if model_out is None else {'model': model})
+            'ndcg': selected and selected['ndcg']} | ({} if model_out is None else {'model': model}) | attention
 
 
 def save_model(best, path):
@@ -145,7 +153,7 @@ def rescore(data_dir, manifest_sha256, result, model_path, facts_dir=None):
         raise ValueError(f'saved model epoch {saved["epoch"]} != selected epoch {result["selected_epoch"]}')
     data = ProfilingData(data_dir, manifest_sha256)
     vg = variant_graph(data, spec['graph'], spec['condition'], facts_dir, spec['graph_facts_manifest_sha256'])
-    model = SchemaHeteroGNN(vg, spec['seed'], torch.device('cpu'), DESIGNS[spec.get('design', 'frozen')])
+    model = SchemaHeteroGNN(vg, spec['seed'], torch.device('cpu'), ALL_DESIGNS[spec.get('design', 'frozen')])
     with torch.no_grad():
         for name, p in model.named_parameters():
             p.copy_(saved['parameters'][name])
@@ -166,7 +174,7 @@ def main(argv=None):
     ap.add_argument('--runner-seconds', type=float, default=6600.0)
     ap.add_argument('--stage', choices=('tuning', 'final', 'diagnostic'))
     ap.add_argument('--model-out')
-    ap.add_argument('--design', choices=sorted(DESIGNS), default='frozen')
+    ap.add_argument('--design', choices=sorted(ALL_DESIGNS), default='frozen')
     args = ap.parse_args(argv)
     out = Path(args.out)
     for path in (out, args.model_out and Path(args.model_out)):

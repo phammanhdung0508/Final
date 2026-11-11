@@ -49,7 +49,7 @@ from multiautoresearch.adapters.amazon4u_gpu import (
     ACCELERATOR, LOG_NAME, MAX_LOG_BYTES, OWNER, POLL_INTERVAL_SECONDS, QUEUE_MARGIN_SECONDS,
     _canonical, _git_state, _read_regular, _sha256, _write_once, gpu_ledger,
 )
-from multiautoresearch.adapters.amazon4u_kaggle import _message
+from multiautoresearch.adapters.amazon4u_kaggle import CANCELED_PUSH, _message
 from scripts.gpu_ready_parity import bundle_digest
 from scripts.gpu_runtime import EXPECTED_DETERMINISM
 from scripts.profiling_data import KAGGLE_METADATA_NAME, MANIFEST_NAME, verify_dataset
@@ -400,12 +400,64 @@ def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
                                     expected_accelerator=ACCELERATOR, expected_plan_digest=manifest_sha)
     except Amazon4UError as exc:
         fail('receipt', str(exc))
+    receipt_fields = {k: receipt[k] for k in ('version_ref', 'acknowledged_version', 'timeout',
+                                               'accelerator', 'url', 'acknowledged_by') if k in receipt}
+    return _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep)
+
+
+def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time.monotonic, sleep=time.sleep,
+            collect=None, approve=None):
+    """Collect a launched run whose push Kaggle accepted but the CLI reported as canceled.
+
+    Needs the launch's reservation and its receipt-stage failure for this bundle, both kept
+    as they are. It never pushes: it adopts version 1 of the kernel, then waits, downloads
+    and collects with the launch's own checks. Its outcome goes to `run-N.recovery.json`."""
+    collect = collect or collect_profile_outputs
+    approve = approve or validate_approval
+    manifest, manifest_sha = load_bundle(bundle_dir)
+    approval_raw = _read_regular(Path(approval_path), 65536)
+    approve(json.loads(approval_raw), manifest, manifest_sha)
+    run, ref = manifest['run'], manifest['kernel_ref']
+    reports = Path(reports)
+    reserved = json.loads(_read_regular(reports / f'run-{run}.reserved.json', 65536))
+    failure = json.loads(_read_regular(reports / f'run-{run}.failure.json', 65536))
+    if reserved['bundle_manifest_sha256'] != manifest_sha or reserved['kernel_ref'] != ref \
+            or reserved['approval_sha256'] != _sha256(approval_raw):
+        raise Amazon4UError(f'run {run} reservation is not this bundle and approval; recovery refused')
+    if failure['stage'] != 'receipt' or CANCELED_PUSH not in failure['reason']:
+        raise Amazon4UError(f'run {run} did not fail on a canceled push; recovery refused')
+    outcome = reports / f'run-{run}.recovery.json'
+    if outcome.exists():
+        raise Amazon4UError(f'run {run} recovery was already attempted; see {outcome}')
+    fields = {'recovered_from': {'stage': failure['stage'], 'reason': failure['reason']}}
+
+    def fail(stage, reason, **extra):
+        _write_once(outcome, {'run': run, 'kernel_ref': ref, **fields, 'result': 'failed', 'stage': stage,
+                              'reason': reason, **extra})
+        raise Amazon4UError(f'run {run} recovery failed at {stage}: {reason}')
+
+    transport.require_cli_version()
+    try:
+        transport.adopt(ref)
+    except SubmissionUnknownError as exc:
+        fail('adopt', str(exc))
+    receipt_fields = {'version_ref': f'{ref}/v1', 'acknowledged_version': 1,
+                      'timeout': manifest['timeout_seconds'], 'accelerator': ACCELERATOR,
+                      'url': f'https://www.kaggle.com/code/{ref}', 'acknowledged_by': 'status_on_recovery'}
+    record = _finish(manifest, transport, reports, {**reserved, **fields}, receipt_fields, fail, collect,
+                     clock, sleep)
+    _write_once(outcome, {'run': run, 'kernel_ref': ref, **fields, 'result': 'collected',
+                          'record': f'run-{run}/record.json', 'result_status': record['result_status']})
+    return record
+
+
+def _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep):
+    """Wait for version 1 of the pushed kernel, download its outputs and collect them."""
+    run, ref = manifest['run'], manifest['kernel_ref']
     deadline = manifest['timeout_seconds'] + QUEUE_MARGIN_SECONDS
     status = poll_kernel_status(ref, 1, transport, max_polls=deadline // POLL_INTERVAL_SECONDS + 1,
                                 deadline_seconds=deadline, poll_interval=POLL_INTERVAL_SECONDS,
                                 clock_fn=clock, sleep_fn=sleep)
-    receipt_fields = {k: receipt[k] for k in ('version_ref', 'acknowledged_version', 'timeout',
-                                               'accelerator', 'url')}
     if status not in ('complete', 'error'):
         fail('status', status, receipt=receipt_fields)
     try:

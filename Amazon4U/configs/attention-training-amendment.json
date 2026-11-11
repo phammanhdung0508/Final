@@ -1,0 +1,32 @@
+{
+  "schema_version": "amazon4u-amendment-v1",
+  "id": "attention-training-v1",
+  "status": "AGREED_by_user_2026-11-10",
+  "user_words": [
+    "let go with your calls",
+    "Run all 10 on Kaggle. And dont worry it have full 30hr this week"
+  ],
+  "documentation": "docs/attention-variant-plan.md",
+  "category": "Musical_Instruments",
+  "core_protocol": "amazon4u-protocol-v2.2.0, frozen files unchanged",
+  "recorded_before_any_comparative_result": true,
+  "validation_results_seen": "earlier variants only; no attention result exists when this is recorded",
+  "held_out_results_exposed": true,
+  "held_out_note": "the Musical_Instruments test split was used once for the v2.2.0 final test; these runs never read it and their results are validation-only and exploratory",
+  "authorizes_test_run": false,
+  "kind": "labeled_variant_core_unchanged",
+  "variant_label": "Attention KG + GNN (no matrices, node-aware relation attention)",
+  "question": "if the KG + GNN learns how much to trust each kind of link per product, does it recommend better than the New KG + GNN and LightGCN?",
+  "rule_changes": {
+    "added_models": "Attention KG + GNN on the extended graph (kg_v2_c), both conditions",
+    "no_facts_twin": "not retrained: on the no-facts graph each product and user has one relation, so the model equals the no-matrices no-facts model; tests/test_attention_variant.py checks identical losses and embeddings",
+    "tuning_rule": "same as research-training-v1: learning rates 0.0005, 0.001, 0.002 at seed 42; best validation NDCG@10 per condition (exact ties earliest); then seeds 2026 and 3407",
+    "judging": "fixed in docs/attention-variant-plan.md, 'How it is judged', before any run"
+  },
+  "runs": {"tuning": "1 to 6", "final": "7 to 10, after their condition's tuning runs are collected"},
+  "cap_gpu_seconds": 72000,
+  "cap_note": "reservation ceiling of 20 h within the user's stated 30 h weekly quota. The plan's 10 h was an estimate made before measurement; attention measured 2.4x slower per CPU forward and backward pass (synthetic graph), so expected actual use is about 8 to 14 GPU hours (estimate). Raised by the agent under the user's 'Run all 10' approval and 30 h quota; reported to the user",
+  "booking_seconds": 18000,
+  "booking_reason": "a no-matrices kg_v2_c run needs about 60 to 70 s per epoch; attention may roughly double the training part, so a 100-epoch run needs up to about 14,000 s",
+  "does_not_authorize": ["test_run", "merge_into_main", "research_question_change"]
+}
