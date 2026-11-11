@@ -1,32 +1,27 @@
-# Interactive KG-Only learning page
+# Retired KG-Only educational demo
 
-Status: unverified draft. The user requested a web page to interact with and
-understand KG-Only. It is isolated from the research and training worktrees.
+> **Document status: historical.** The user retired this demo on 2026-11-07 because it did not meet their expectations.
 
-[Open the local HTML entry point](../.worktrees/kg-only-explorer-v1/Amazon4U/apps/kg-only-explorer/index.html).
-Open that file in a modern browser. Its CSS and scripts are local; no server or
-installation is needed. If the editor displays source, open the file with a browser.
+Status: **RETIRED_BY_USER**. The educational demo is no longer an active application.
+Its HTML, CSS, JavaScript, test file, and application README were removed from the
+isolated `kg-only-explorer-v1` worktree. It was never integrated into main.
 
-The page lets the user edit a fictional interaction history, change ratings and
-category/brand weights, switch feedback conditions, inspect ranked products and
-see score contributions plus shared metadata. It shows popularity fallback and
-history exclusions explicitly. No score is described as a percent match.
+The demo used fictional products to illustrate KG-Only calculations. It never
+received runtime or browser acceptance. Retirement does not change that historical
+verification status or reopen any consumed test budget.
 
-All products, brands and background counts are fictional. Names/icons are display-only.
-This is an illustrative JavaScript calculator, not a validated replacement for the
-registered Python scorer. No recommendation quality or real-data result is measured.
-The real scorer, frozen protocol, training-mi worktree and paused LLM decision are
-unchanged. No Neo4j, provider, network assets or new runtime packages are used.
+## Preserved history
 
-[Design and scope](../.worktrees/kg-only-explorer-v1/Amazon4U/docs/kg-only-explorer.md).
-[Usage and limitations](../.worktrees/kg-only-explorer-v1/Amazon4U/apps/kg-only-explorer/README.md).
-[Verification record](../.worktrees/kg-only-explorer-v1/Amazon4U/data/reports/kg-only-explorer-v1/review.json).
+An exact copy of the removed files and previous documentation is retained in the
+[retirement archive and file manifest](../data/reports/kg-only-explorer-retirement-v1/manifest.json).
+The original [verification record](../.worktrees/kg-only-explorer-v1/Amazon4U/data/reports/kg-only-explorer-v1/review.json)
+remains unchanged. The worktree is retained for its historical evidence, not as an
+active demo location. There is no current launch link.
 
-Only source-level HTML asset/ID inventory checks have run. JavaScript syntax, model
-tests, browser layout and interaction checks are pending. No browser/Playwright was
-found in the checked paths. Existing verification allocations are consumed; the
-new local model check and any browser setup need fresh approval. No new tests,
-server, browser, training, data evaluation or provider calls have started.
+## Unchanged scope
 
-Acceptance scope: NOT_ACCEPTED, educational web draft pending runtime verification.
-Deployment decision: NOT_AUTHORIZED. Nothing was committed, pushed or integrated.
+This retirement removes only the educational KG-Only demo. The separate
+[Neo4j and GraphRAG prototype](kg-graphrag-mvp.md), the progress-report application
+proposal, and the [model-explorer application idea](model-explorer-app-idea.md)
+remain unchanged. No replacement application, implementation, deployment, commit,
+or push is authorized by this decision.

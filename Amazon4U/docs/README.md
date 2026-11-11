@@ -42,7 +42,7 @@ File-name prefixes also group docs: `checkpoint-*`, `o-offline-*`, `training-har
 | [kg-metadata-enrichment-options.md](kg-metadata-enrichment-options.md) | Enrichment options, including LLM extraction (proposed) | current |
 | [kg-graphrag-mvp.md](kg-graphrag-mvp.md) | KG-only GraphRAG MVP | user draft |
 | [kg-neo4j-retrieval-architecture-proposal.md](kg-neo4j-retrieval-architecture-proposal.md) | Neo4j retrieval proposal | user draft |
-| [kg-only-explorer.md](kg-only-explorer.md) | Interactive KG-only learning page | user draft |
+| [kg-only-explorer.md](kg-only-explorer.md) | Retired KG-only educational demo | historical |
 | [model-explorer-app-idea.md](model-explorer-app-idea.md) | Idea: Neo4j explorer for every model's recommendations (not started) | current |
 
 ## Agreed rules (protocol)
