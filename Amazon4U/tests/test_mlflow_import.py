@@ -479,6 +479,28 @@ class LocalStoreTests(unittest.TestCase):
         self.client().set_tag(run.info.run_id, "source_sha256", hashlib.sha256(original).hexdigest())
         self.assertTrue(verifier.verify_dashboard(self.source, self.store)["verified"])
 
+    def test_verifier_requires_exactly_the_attention_runs_when_their_folder_exists(self):
+        batch = "attention-training-v1"
+        specs = [(c, s, lr) for c in ("all_ratings", "rating_ge_4")
+                 for s, lr in ((42, 0.0005), (42, 0.001), (42, 0.002), (2026, 0.001), (3407, 0.001))]
+        for i, (condition, seed, lr) in enumerate(specs, 2):
+            path = self.source / batch / "runs" / f"run-{i}" / "result.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(fixture(batch, condition=condition, seed=seed, lr=lr)))
+        self.before = snapshot(self.source)
+        loader.import_runs(self.source, self.store)
+        with self.assertRaisesRegex(ValueError, "expected 74 stored runs, got 64"):
+            verifier.verify_dashboard(self.source, self.store)
+        self.assertEqual(loader.import_runs(self.source, self.store, (batch,), profile=batch),
+                         {"created": 10, "recovered": 0, "skipped": 0})
+        report = verifier.verify_dashboard(self.source, self.store)
+        self.assertEqual((report["stored_count"], report["batch_counts"][batch]), (74, 10))
+        self.assertEqual(report["model_counts"]["Attention KG + GNN"], 10)
+        run = next(r for r in self.runs() if r.data.tags["import_identity"] == f"{batch}/run-2")
+        self.client().delete_tag(run.info.run_id, "source_profile")
+        with self.assertRaisesRegex(ValueError, "tag source_profile"):
+            verifier.verify_dashboard(self.source, self.store)
+
     def test_all_64_repeated_import_and_independent_verifier(self):
         self.assertEqual(loader.import_runs(self.source, self.store), {"created": 64, "recovered": 0, "skipped": 0})
         self.assertEqual(loader.import_runs(self.source, self.store), {"created": 0, "recovered": 0, "skipped": 64})

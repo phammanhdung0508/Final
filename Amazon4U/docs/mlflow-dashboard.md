@@ -80,7 +80,9 @@ Default imports still select only the original 64 runs and can coexist with thes
 
 After all four batches are loaded, run the independent verifier before adding new batches.
 This verifier checks exactly the 64 historical runs and fails if the store contains extra runs.
-Use a separate store for new batches if you need to repeat historical verification later.
+Exception (2026-11-12): when `attention-training-v1/` exists in the source root, it also requires exactly attention runs 2 to 11, with the `source_profile` tag, so the real store verifies at 74 runs.
+Run 1 of that batch failed before training and has no result.
+Use a separate store for other new batches if you need to repeat historical verification later.
 It compares source hashes, model labels, parameters, tags, selected scores, and every stored history point.
 It checks the labels against the dashboard plan and the model list in `final-test-plan.md`.
 

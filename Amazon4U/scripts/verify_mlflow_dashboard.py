@@ -1,4 +1,4 @@
-"""Independently compare the 64 approved source results with a local MLflow store."""
+"""Independently compare the 64 approved source results, plus the attention runs when present, with a local MLflow store."""
 
 from __future__ import annotations
 
@@ -20,6 +20,10 @@ LABELS = {
     "nomatrix-training-v1": {"kg_v2_c": "New KG + GNN", "no_metadata": "New KG + GNN no facts"},
     "kg-gnn-graph-check-v1": {"kg_v2_c": "KG + GNN (graph check)", "no_metadata": "KG + GNN no facts (graph check)"},
 }
+# Imported only by profile. Checked when its folder exists in the source root; run 1 failed before training.
+OPTIONAL = {"attention-training-v1": {"kg_v2_c": "Attention KG + GNN"}}
+RUN_NUMBERS = {"kg-gnn-graph-check-v1": range(3, 7), "attention-training-v1": range(2, 12)}
+DESIGNS = {"nomatrix-training-v1": "no_matrices", "attention-training-v1": "no_matrices_attention"}
 SCORE_NAMES = {
     "NDCG@5": "validation_ndcg_at_5", "NDCG@10": "validation_ndcg_at_10",
     "NDCG@20": "validation_ndcg_at_20", "HitRate@5": "validation_hitrate_at_5",
@@ -52,12 +56,14 @@ def unlinked(path: Path) -> Path:
     return path
 
 
-def check_label_documents(docs: Path) -> None:
+def check_label_documents(docs: Path, batches: dict[str, dict[str, str]]) -> None:
     plan = (docs / "mlflow-dashboard-plan.md").read_text()
     final = (docs / "final-test-plan.md").read_text()
-    for batch, labels in LABELS.items():
+    for batch, labels in batches.items():
         for selector, label in labels.items():
             check(f"| `{batch}` | {label} |" in plan, f"label not in dashboard plan: {label}")
+            if batch in OPTIONAL:
+                continue
             if batch == "training-mi-v1" and selector != "LightGCN":
                 continue
             if batch == "kg-gnn-graph-check-v1":
@@ -74,10 +80,11 @@ def verify_dashboard(source_root: Path, store: Path, docs: Path | None = None) -
     for name in ("mlflow.db", "import.lock", "artifacts"):
         unlinked(store / name)
     check((store / "mlflow.db").is_file(), "missing SQLite store")
-    check_label_documents(docs or Path(__file__).resolve().parents[1] / "docs")
+    labels = LABELS | {b: l for b, l in OPTIONAL.items() if unlinked(source_root / b).exists()}
+    check_label_documents(docs or Path(__file__).resolve().parents[1] / "docs", labels)
     paths = []
-    for batch in LABELS:
-        for i in (range(3, 7) if batch == "kg-gnn-graph-check-v1" else range(1, 21)):
+    for batch in labels:
+        for i in RUN_NUMBERS.get(batch, range(1, 21)):
             path = unlinked(source_root / batch / "runs" / f"run-{i}" / "result.json")
             check(path.is_file(), f"missing source: {path}")
             paths.append((batch, f"run-{i}", path))
@@ -103,7 +110,7 @@ def verify_dashboard(source_root: Path, store: Path, docs: Path | None = None) -
             token = page.token
             if not token:
                 break
-        check(len(runs) == 64, f"expected 64 stored runs, got {len(runs)}")
+        check(len(runs) == len(paths), f"expected {len(paths)} stored runs, got {len(runs)}")
         by_identity = {}
         for run in runs:
             identity = run.data.tags.get("import_identity")
@@ -122,8 +129,8 @@ def verify_dashboard(source_root: Path, store: Path, docs: Path | None = None) -
             legacy = batch == "training-mi-v1"
             check(source["schema_version"] == ("amazon4u-training-run-result-v1" if legacy else "amazon4u-graph-check-run-v1"), f"schema: {identity}")
             check(source["status"] == "run_complete" and source["test_execution"] == "not_run_test_split_not_loaded", f"source status: {identity}")
-            check(spec.get("design") == ("no_matrices" if batch == "nomatrix-training-v1" else None), f"design: {identity}")
-            label = LABELS[batch][spec["method" if legacy else "graph"]]
+            check(spec.get("design") == DESIGNS.get(batch), f"design: {identity}")
+            label = labels[batch][spec["method" if legacy else "graph"]]
             expected_tags = {
                 "batch": batch, "source_run_id": source_id, "import_identity": identity,
                 "mlflow.runName": identity,
@@ -132,6 +139,10 @@ def verify_dashboard(source_root: Path, store: Path, docs: Path | None = None) -
                 "source_status": "run_complete", "split": "validation", "import_version": "1",
                 "stop_reason": source.get("stop_reason", source["status"]), "import_state": "complete",
             }
+            if batch in OPTIONAL:
+                expected_tags["source_profile"] = batch
+            else:
+                check("source_profile" not in run.data.tags, f"unexpected profile: {identity}")
             if "stage" in spec:
                 expected_tags["stage"] = spec["stage"]
             else:
@@ -194,8 +205,8 @@ def verify_dashboard(source_root: Path, store: Path, docs: Path | None = None) -
                             "source_sha256": expected_tags["source_sha256"],
                             "summary_metrics": len(values) + 3, "epoch_points": len(source["epochs"]) * 2})
         check(set(by_identity) == {f"{b}/{r}" for b, r, _ in paths}, "unexpected identities")
-    check(dict(batches) == {b: 4 if b == "kg-gnn-graph-check-v1" else 20 for b in LABELS}, "batch counts")
-    check(len(models) == 8, "expected eight model labels")
+    check(dict(batches) == {b: len(RUN_NUMBERS.get(b, range(1, 21))) for b in labels}, "batch counts")
+    check(len(models) == sum(len(l) for l in labels.values()), "model label count")
     return {"verified": True, "source_count": len(paths), "stored_count": len(runs),
             "batch_counts": dict(batches), "model_counts": dict(models),
             "stage_counts": dict(stages), "seed_counts": dict(seeds), "results": results}
