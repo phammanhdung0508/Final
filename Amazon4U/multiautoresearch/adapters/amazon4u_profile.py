@@ -350,7 +350,7 @@ def collect_profile_outputs(download_dir, dest, *, manifest, record_fields, log,
 
 
 def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
-           clock=time.monotonic, sleep=time.sleep, collect=None, approve=None, ledger=None):
+           clock=time.monotonic, sleep=time.sleep, collect=None, approve=None, ledger=None, queue_limit=None):
     """Approved push, bounded wait, collection and record for one run; never retried.
 
     `collect` checks and files the downloaded outputs; it defaults to the profiling
@@ -402,7 +402,7 @@ def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
         fail('receipt', str(exc))
     receipt_fields = {k: receipt[k] for k in ('version_ref', 'acknowledged_version', 'timeout',
                                                'accelerator', 'url', 'acknowledged_by') if k in receipt}
-    return _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep)
+    return _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep, queue_limit)
 
 
 def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time.monotonic, sleep=time.sleep,
@@ -451,9 +451,30 @@ def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time
     return record
 
 
-def _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep):
-    """Wait for version 1 of the pushed kernel, download its outputs and collect them."""
+def _wait_to_start(ref, transport, queue_limit, clock, sleep):
+    """True once version 1 is no longer queued; False if it is still queued after `queue_limit` s.
+
+    Kaggle has twice left a pushed kernel queued for hours with a full GPU quota and nothing
+    else running (docs/kaggle-stuck-queue.md). Such a kernel never starts, so waiting out the
+    whole booking only delays the replacement run."""
+    start = clock()
+    while clock() - start <= queue_limit:
+        res = transport.status(ref, version=1)
+        if res.get('returncode', 1) != 0 or str(res.get('status', '')).strip().lower() != 'queued':
+            return True
+        sleep(POLL_INTERVAL_SECONDS)
+    return False
+
+
+def _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep, queue_limit=None):
+    """Wait for version 1 of the pushed kernel, download its outputs and collect them.
+
+    With `queue_limit`, a kernel still queued after that many seconds fails at stage `queue`."""
     run, ref = manifest['run'], manifest['kernel_ref']
+    if queue_limit is not None and not _wait_to_start(ref, transport, queue_limit, clock, sleep):
+        fail('queue', f'still queued after {queue_limit} s; it may start later, so cancel it on the Kaggle '
+                      'website and repeat the run under a new run number (docs/kaggle-stuck-queue.md)',
+             receipt=receipt_fields)
     deadline = manifest['timeout_seconds'] + QUEUE_MARGIN_SECONDS
     status = poll_kernel_status(ref, 1, transport, max_polls=deadline // POLL_INTERVAL_SECONDS + 1,
                                 deadline_seconds=deadline, poll_interval=POLL_INTERVAL_SECONDS,

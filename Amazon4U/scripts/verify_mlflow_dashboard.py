@@ -20,11 +20,12 @@ LABELS = {
     "nomatrix-training-v1": {"kg_v2_c": "New KG + GNN", "no_metadata": "New KG + GNN no facts"},
     "kg-gnn-graph-check-v1": {"kg_v2_c": "KG + GNN (graph check)", "no_metadata": "KG + GNN no facts (graph check)"},
 }
-# Imported only by profile. Checked when its folder exists in the source root; run 1 failed before training.
+# Imported only by profile. Checked when its folder exists in the source root; in both batches run 1
+# never trained and a later run repeats it.
 OPTIONAL = {"attention-training-v1": {"kg_v2_c": "Attention KG + GNN"},
             "time-training-v1": {"kg_v2_c": "Time KG + GNN"}}
 RUN_NUMBERS = {"kg-gnn-graph-check-v1": range(3, 7), "attention-training-v1": range(2, 12),
-               "time-training-v1": range(1, 6)}
+               "time-training-v1": range(2, 7)}
 DESIGNS = {"nomatrix-training-v1": "no_matrices", "attention-training-v1": "no_matrices_attention",
            "time-training-v1": "no_matrices_time"}
 SCORE_NAMES = {

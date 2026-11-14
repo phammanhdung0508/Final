@@ -128,7 +128,7 @@ class ParseResultTests(unittest.TestCase):
 
     def test_time_profile_labels_only_its_design_and_stays_out_of_the_default_import(self):
         data = fixture("time-training-v1", "kg_v2_c")
-        record = loader.parse_result(json.dumps(data).encode(), "time-training-v1", "run-1",
+        record = loader.parse_result(json.dumps(data).encode(), "time-training-v1", "run-6",
                                      Path("/evidence/result.json"), profile="time-training-v1")
         self.assertEqual(dict(record.tags)["model"], "Time KG + GNN")
         changed = dict(data, spec=dict(data["spec"], design="no_matrices"))
@@ -517,7 +517,7 @@ class LocalStoreTests(unittest.TestCase):
     def test_verifier_requires_exactly_the_time_runs_when_their_folder_exists(self):
         batch = "time-training-v1"
         specs = [(42, 0.0005), (42, 0.001), (42, 0.002), (2026, 0.001), (3407, 0.001)]
-        for i, (seed, lr) in enumerate(specs, 1):
+        for i, (seed, lr) in zip((6, 2, 3, 4, 5), specs):
             path = self.source / batch / "runs" / f"run-{i}" / "result.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps(fixture(batch, condition="all_ratings", seed=seed, lr=lr)))

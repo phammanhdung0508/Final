@@ -7,11 +7,12 @@ training kernel, collection, result checks and final rule (`amazon4u_research_tr
 What differs:
 
 - **Runs.** Tuning runs 1 to 3 try learning rates 0.0005, 0.001 and 0.002 at seed 42. Final
-  runs 4 and 5 train seeds 2026 and 3407 at the best collected tuning rate.
+  runs 4 and 5 train seeds 2026 and 3407 at the best collected tuning rate. Run 6 repeats
+  run 1, which stayed queued on Kaggle and was canceled.
 - **Booking.** 10,800 s per run, as for the no-matrices extended-graph runs.
-- **Ledger** in `data/reports/time-training-v1/runs/`, one cap for all 5 runs. Each launch
-  books a full run on top of what the earlier runs used, so the cap leaves room for the
-  last booking after four long runs.
+- **Ledger** in `data/reports/time-training-v1/runs/`, one cap for all runs. Each launch
+  books a full run on top of what the earlier runs used. Run 1's booking stays charged, so
+  the cap leaves room for it, four long runs and the last booking.
 
 Usage:
   python -m multiautoresearch.adapters.amazon4u_time_training plan --manifest-sha256 <sha> \\
@@ -45,14 +46,20 @@ SCHEMA_APPROVAL = 'amazon4u-time-training-approval-v1'
 GRAPH, DESIGN, CONDITION = 'kg_v2_c', 'no_matrices_time', 'all_ratings'
 TUNING = {i + 1: (CONDITION, lr) for i, lr in enumerate(LEARNING_RATES)}
 FINAL = {len(TUNING) + i + 1: (CONDITION, seed) for i, seed in enumerate(rt.FINAL_SEEDS)}
-MAX_RUNS = len(TUNING) + len(FINAL)
+# Run 6 repeats run 1 under a new kernel: run 1 stayed queued on Kaggle and never started, and
+# the user canceled it (2026-11-14). Run 1 stays recorded as failed; its booking stays charged.
+REPLACEMENTS = {6: 1}
+MAX_RUNS = len(TUNING) + len(FINAL) + len(REPLACEMENTS)
 BOOKING = 10800
-CAP_GPU_SECONDS = 9 * 3600
+# Earlier runs left Kaggle's queue within minutes; run 1 of this batch and attention run 1 never did.
+QUEUE_LIMIT_SECONDS = 1800
+CAP_GPU_SECONDS = 12 * 3600
 APPROVAL_KEYS = gc.APPROVAL_KEYS
 
 
 def run_spec(run, manifest_sha256, facts_sha256, reports=REPORTS):
     """The runner's `spec` for planned run `run`; a final run needs its condition's tuning collected."""
+    run = REPLACEMENTS.get(run, run)
     if run in TUNING:
         condition, lr = TUNING[run]
         spec = rt._spec(GRAPH, condition, lr, rt.TUNING_SEED, 'tuning', manifest_sha256, facts_sha256)
@@ -72,6 +79,7 @@ def plan(manifest_sha256, facts_sha256):
             'category': 'Musical_Instruments',
             'split': 'validation', 'design': DESIGN,
             'tuning_runs': {str(r): run_spec(r, manifest_sha256, facts_sha256) for r in TUNING},
+            'replacement_runs': {str(r): {'repeats': old} for r, old in REPLACEMENTS.items()},
             'final_runs': {str(r): {'graph': GRAPH, 'condition': c, 'seed': seed} for r, (c, seed) in FINAL.items()},
             'final_rule': rt.plan(manifest_sha256, facts_sha256)['final_rule'],
             'saves_model': gc.MODEL_NAME, 'graph_facts_dataset_ref': gc.FACTS_DATASET,
@@ -92,7 +100,7 @@ def build_bundle(run, dataset_ref, manifest_sha256, facts_dir, facts_sha256, out
 
 
 def approver(reports):
-    """The user's approval of all 5 runs, bound to the plan, sources, data, facts and cap."""
+    """The user's approval of the runs, bound to the plan, sources, data, facts and cap."""
     def approve(approval, manifest, manifest_sha):
         if manifest.get('purpose') != PURPOSE or not manifest.get('saves_model'):
             raise Amazon4UError('not a time training bundle')
@@ -125,7 +133,7 @@ def approver(reports):
 
 def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS, **kw):
     return profile_launch(bundle_dir, approval_path, transport, datasets, reports=reports, collect=gc.collect,
-                          approve=approver(reports), ledger=training_ledger, **kw)
+                          approve=approver(reports), ledger=training_ledger, queue_limit=QUEUE_LIMIT_SECONDS, **kw)
 
 
 def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, **kw):

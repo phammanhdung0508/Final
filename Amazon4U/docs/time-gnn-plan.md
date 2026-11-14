@@ -159,6 +159,26 @@ counter does".
   - The code and this plan must be committed before bundles are built, so each bundle
     cites committed sources.
 
+- 2026-11-14 13:34 UTC. Run 1 was sent to Kaggle and waited in Kaggle's queue for about
+  2 hours without starting. The user then canceled it on purpose ("I stop it on purpose").
+  Kaggle reported `CANCEL_ACKNOWLEDGED`, no training ran, and the driver stopped. Run 1 stays
+  recorded as failed (`data/reports/time-training-v1/runs/run-1.failure.json`). Its 10,800 s
+  booking still counts against the cap until a decision is made. Runs 2 to 5 were not sent.
+
+- 2026-11-14 15:30 UTC. Kaggle showed run 1 as queued again after the cancel. The user
+  confirmed a full 30-hour weekly GPU quota and nothing else running, so the queue is not
+  the cause. This matches attention run 1, which stayed queued about 20 hours and never
+  started. Prepared (agent recommendation, not yet approved): run 6 repeats run 1's settings
+  under a new kernel, as attention run 11 did. Run 1's 10,800 s booking stays charged, so
+  the cap rises from 9 to 12 hours (43,200 s): 10,800 + 4 x 4,662 + 10,800 = 40,248 s.
+  Expected real use is still about 4 to 5 hours. The dashboard checker now expects runs 2 to
+  6. If run 1's old kernel ever starts, its outputs are not collected.
+
+- 2026-11-14. Recorded the stuck-queue issue and its fix in `docs/kaggle-stuck-queue.md`, at
+  the user's request. The time launcher now gives up a run still queued after 30 minutes
+  (`QUEUE_LIMIT_SECONDS`) instead of waiting out the 3-hour booking. Tested first: the old
+  launcher waited the whole booking (`poll_deadline_exceeded`).
+
 ## Order of approvals
 
 | Call | Decision |
@@ -169,5 +189,6 @@ counter does".
 | Review with interrogate and tdd before any GPU run | Required by the user (2026-11-14) |
 | GPU cap 9 hours (corrected from 4, then from 8 after review) | **Approved 2026-11-14**: "ok, do so 1. 2. and 3." |
 | Commit the worktree and the plan docs | **Approved 2026-11-14** (same answer) |
+| Run 6 (repeat of run 1), the queue limit and a 12-hour cap | **Approved 2026-11-14**: "ok commit the worktree and runs 6, 2, 3, 4 and 5, one at a time. (12-hour cap)" |
 | Live Kaggle runs 1 to 5, one at a time | **Approved 2026-11-14** (same answer). Runs 1 to 3, then 4 and 5 at the best tuning rate |
 | Merge into main | Not yet asked |
