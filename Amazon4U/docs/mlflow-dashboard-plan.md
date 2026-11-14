@@ -58,6 +58,7 @@ early graph check has 4 runs: one per graph and condition, seed 42.
 | `kg-gnn-graph-check-v1` | KG + GNN (graph check) | `spec.graph = kg_v2_c` |
 | `kg-gnn-graph-check-v1` | KG + GNN no facts (graph check) | `spec.graph = no_metadata` |
 | `attention-training-v1` | Attention KG + GNN | `spec.graph = kg_v2_c`, `spec.design = no_matrices_attention`; imported only with `--profile attention-training-v1` (added 2026-11-12) |
+| `time-training-v1` | Time KG + GNN | `spec.graph = kg_v2_c`, `spec.design = no_matrices_time`; imported only with `--profile time-training-v1` (added 2026-11-14, docs/time-gnn-plan.md) |
 
 The mapping above is read from the run files. Step 7 checks it against
 [`final-test-plan.md`](final-test-plan.md) before anything is merged.

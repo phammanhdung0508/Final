@@ -67,10 +67,13 @@ class Design:
     relu: bool = True
     layer_mean: bool = False
     attention: bool = False
+    time_rate: Optional[float] = None
 
     def __post_init__(self):
         if self.attention and self.matrices:
             raise ValueError('attention is defined only for the no-matrices design')
+        if self.time_rate is not None and (self.matrices or self.attention):
+            raise ValueError('time is defined only for the no-matrices design without attention')
 
 
 DESIGNS = {'frozen': Design(), 'no_matrices': Design(matrices=False),
@@ -79,16 +82,35 @@ DESIGNS = {'frozen': Design(), 'no_matrices': Design(matrices=False),
 # Kept apart from DESIGNS, whose tests require every design to change the no-metadata output;
 # attention cannot, by construction (docs/attention-variant-plan.md).
 ATTENTION_DESIGNS = {'no_matrices_attention': Design(matrices=False, attention=True)}
-ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS
+# Time KG + GNN (docs/time-gnn-plan.md): users take a recency-weighted mean of their products.
+TIME_DESIGNS = {'no_matrices_time': Design(matrices=False, time_rate=0.5)}
+ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS | TIME_DESIGNS
 BUYER_BUCKETS = ((1, 2), (3, 9), (10, None))
+
+
+def recency_weights(users, times, rate):
+    """Per link, `rate` to the power of the number of the user's distinct later times among `times`."""
+    time_rank = torch.unique(times, return_inverse=True)[1]
+    width = int(time_rank.max()) + 1 if len(time_rank) else 1
+    keys, inverse = torch.unique(users * width + time_rank, return_inverse=True)
+    owner = torch.div(keys, width, rounding_mode='floor')
+    _, per_user = torch.unique_consecutive(owner, return_counts=True)
+    first = torch.repeat_interleave(torch.cumsum(per_user, 0) - per_user, per_user)
+    size = torch.repeat_interleave(per_user, per_user)
+    later = size - 1 - (torch.arange(len(owner), device=owner.device) - first)
+    return torch.pow(torch.tensor(rate, dtype=torch.float32, device=owner.device), later.to(torch.float32))[inverse]
 
 
 class VariantGraph:
     """Node lists and edge sets for one schema, shaped like `HeteroTrainingGraph`."""
 
-    def __init__(self, schema, base, extra_nodes=None, extra_edges=None):
+    def __init__(self, schema, base, extra_nodes=None, extra_edges=None, purchase_times=None):
         self.schema = schema
         self.context, self.users, self.products = base.context, base.users, base.products
+        if purchase_times is not None and set(purchase_times) != {
+                (u, p) for u, items in base.context.all_rated_history.items() for p in items}:
+            raise ValueError('purchase times must cover exactly the training pairs')
+        self.purchase_times = purchase_times
         self.node_ids = {**base.node_ids, **(extra_nodes or {})}
         self.edges = {**base.edges, **(extra_edges or {})}
         if set(self.node_ids) != set(schema.node_types) or set(self.edges) != set(schema.relation_types):
@@ -103,7 +125,7 @@ def _pairs(products, values, prefix):
 
 
 def build_variant_graph(schema, context, product_categories=None, product_brands=None, *,
-                        kg_v2_brands=None, attributes=None, roles=None):
+                        kg_v2_brands=None, attributes=None, roles=None, purchase_times=None):
     """The `VariantGraph` of `schema` for one condition's `TrainingContext`.
 
     `KG_V1` takes the KG-v1 categories and brands, `NO_METADATA` takes neither, and
@@ -114,9 +136,10 @@ def build_variant_graph(schema, context, product_categories=None, product_brands
     if schema is NO_METADATA:
         if product_categories is not None or product_brands is not None:
             raise ValueError('the no-metadata graph takes no categories or brands')
-        return VariantGraph(schema, build_hetero_graph(context))
+        return VariantGraph(schema, build_hetero_graph(context), purchase_times=purchase_times)
     if schema is KG_V1:
-        return VariantGraph(schema, build_hetero_graph(context, product_categories, product_brands))
+        return VariantGraph(schema, build_hetero_graph(context, product_categories, product_brands),
+                            purchase_times=purchase_times)
     if schema is not KG_V2_C:
         raise ValueError(f'unknown schema {schema!r}')
     if product_brands is not None:
@@ -133,7 +156,7 @@ def build_variant_graph(schema, context, product_categories=None, product_brands
              'InstrumentFamily': sorted({f for _, f in is_f | serves})}
     edges = {'has_attribute': has_attr, 'attribute_of': attr_of, 'is_family': is_f,
              'family_of': fam_of, 'serves_family': serves, 'served_by': served}
-    return VariantGraph(schema, base, nodes, edges)
+    return VariantGraph(schema, base, nodes, edges, purchase_times)
 
 
 class SchemaHeteroGNN(nn.Module):
@@ -201,16 +224,34 @@ class SchemaHeteroGNN(nn.Module):
         self.rated_keys = u_src * self.n_products + p_dst
         self.rated_by_keys = u_dst * self.n_products + p_src
         self.supervision = SupervisionIndex(graph.context, graph.users, graph.products, device)
+        if design.time_rate is not None:
+            if graph.purchase_times is None:
+                raise ValueError('the time design needs the graph built with purchase times')
+            users, products = graph.node_ids['User'], graph.node_ids['Product']
+            self.rated_by_times = torch.tensor(
+                [graph.purchase_times[(users[u], products[p])] for p, u in zip(p_src.tolist(), u_dst.tolist())],
+                dtype=torch.long, device=device)
+
+    def _kept(self, keys, mask_keys):
+        return ~torch.isin(keys, mask_keys)
 
     def _masked_edges(self, mask_keys):
         if mask_keys is None:
             return self.edges
         edges = dict(self.edges)
         for rel, keys in (('rated', self.rated_keys), ('rated_by', self.rated_by_keys)):
-            keep = ~torch.isin(keys, mask_keys)
+            keep = self._kept(keys, mask_keys)
             src, dst = self.edges[rel]
             edges[rel] = (src[keep], dst[keep])
         return edges
+
+    def user_link_weights(self, mask_keys=None):
+        """Recency weights of the visible `rated_by` links, recomputed after masking."""
+        users, times = self.edges['rated_by'][1], self.rated_by_times
+        if mask_keys is not None:
+            keep = self._kept(self.rated_by_keys, mask_keys)
+            users, times = users[keep], times[keep]
+        return recency_weights(users, times, self.design.time_rate)
 
     def forward(self, mask_keys: Optional[torch.Tensor] = None,
                 record: Optional[dict] = None) -> Dict[str, torch.Tensor]:
@@ -221,6 +262,13 @@ class SchemaHeteroGNN(nn.Module):
         for rel, (src, dst) in edges.items():
             count = torch.bincount(dst, minlength=self.counts[self.relation_types[rel][1]]).to(torch.float32)
             stats[rel] = (count.clamp(min=1.0).unsqueeze(1), (count > 0).to(torch.float32).unsqueeze(1))
+        link_weights = {}
+        if self.design.time_rate is not None:
+            w = self.user_link_weights(mask_keys)
+            dst = edges['rated_by'][1]
+            total = torch.zeros(self.counts['User'], device=device).index_add(0, dst, w)
+            stats['rated_by'] = (total.clamp(min=1.0).unsqueeze(1), stats['rated_by'][1])
+            link_weights['rated_by'] = w.unsqueeze(1)
         active = {t: sum((stats[r][1] for r in self.incoming[t]),
                          torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
         h = {t: getattr(self, PARAMETER_NAMES[t]) for t in self.node_types}
@@ -241,7 +289,10 @@ class SchemaHeteroGNN(nn.Module):
                 messages = torch.zeros_like(z)
                 for rel in self.incoming[t]:
                     src, dst = edges[rel]
-                    total = torch.zeros_like(z).index_add(0, dst, h[self.relation_types[rel][0]].index_select(0, src))
+                    sent = h[self.relation_types[rel][0]].index_select(0, src)
+                    if rel in link_weights:
+                        sent = sent * link_weights[rel]
+                    total = torch.zeros_like(z).index_add(0, dst, sent)
                     denom, is_active = stats[rel]
                     mean = total / denom
                     messages = messages + (F.linear(mean, rel_w[rel]) if matrices else mean) * is_active

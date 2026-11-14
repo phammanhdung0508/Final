@@ -21,9 +21,12 @@ LABELS = {
     "kg-gnn-graph-check-v1": {"kg_v2_c": "KG + GNN (graph check)", "no_metadata": "KG + GNN no facts (graph check)"},
 }
 # Imported only by profile. Checked when its folder exists in the source root; run 1 failed before training.
-OPTIONAL = {"attention-training-v1": {"kg_v2_c": "Attention KG + GNN"}}
-RUN_NUMBERS = {"kg-gnn-graph-check-v1": range(3, 7), "attention-training-v1": range(2, 12)}
-DESIGNS = {"nomatrix-training-v1": "no_matrices", "attention-training-v1": "no_matrices_attention"}
+OPTIONAL = {"attention-training-v1": {"kg_v2_c": "Attention KG + GNN"},
+            "time-training-v1": {"kg_v2_c": "Time KG + GNN"}}
+RUN_NUMBERS = {"kg-gnn-graph-check-v1": range(3, 7), "attention-training-v1": range(2, 12),
+               "time-training-v1": range(1, 6)}
+DESIGNS = {"nomatrix-training-v1": "no_matrices", "attention-training-v1": "no_matrices_attention",
+           "time-training-v1": "no_matrices_time"}
 SCORE_NAMES = {
     "NDCG@5": "validation_ndcg_at_5", "NDCG@10": "validation_ndcg_at_10",
     "NDCG@20": "validation_ndcg_at_20", "HitRate@5": "validation_hitrate_at_5",

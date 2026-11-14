@@ -78,6 +78,8 @@ BATCHES = {
 PROFILES = BATCHES | {
     "attention-training-v1": BatchPolicy(
         "amazon4u-graph-check-run-v1", (), (("kg_v2_c", "Attention KG + GNN"),), "no_matrices_attention"),
+    "time-training-v1": BatchPolicy(
+        "amazon4u-graph-check-run-v1", (), (("kg_v2_c", "Time KG + GNN"),), "no_matrices_time"),
 }
 
 

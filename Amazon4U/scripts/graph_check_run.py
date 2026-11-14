@@ -54,18 +54,28 @@ def campaign_rng(seed, device, learning_rate):
     return PrivateRNG(SimpleNamespace(resolved_settings=settings), expectations['expected_runtime'])
 
 
-def variant_graph(data, graph, condition, facts_dir=None, facts_sha256=None):
+def variant_graph(data, graph, condition, facts_dir=None, facts_sha256=None, *, with_times=False):
+    """`with_times` adds each training pair's timestamp, which only the time design reads."""
     context = data.context(condition)
     schema = SCHEMAS[graph]
+    times = {(u, p): t for u, p, _, t in data.train} if with_times else None
     if schema is KG_V2_C:
         brands, attributes, roles = graph_facts.load(facts_dir, facts_sha256)
         return build_variant_graph(KG_V2_C, context, data.product_categories, kg_v2_brands=brands,
-                                   attributes=attributes, roles=roles)
+                                   attributes=attributes, roles=roles, purchase_times=times)
     if facts_dir is not None:
         raise ValueError(f'{graph} takes no graph facts')
     if schema is NO_METADATA:
-        return build_variant_graph(NO_METADATA, context)
-    return build_variant_graph(KG_V1, context, data.product_categories, data.product_brands)
+        return build_variant_graph(NO_METADATA, context, purchase_times=times)
+    return build_variant_graph(KG_V1, context, data.product_categories, data.product_brands, purchase_times=times)
+
+
+def _plan_of(design):
+    if design.attention:
+        return 'docs/attention-variant-plan.md'
+    if design.time_rate is not None:
+        return 'docs/time-gnn-plan.md'
+    return 'docs/kg-gnn-graph-check-plan.md'
 
 
 def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, seed, facts_dir=None,
@@ -76,7 +86,8 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
         raise ValueError(f'graph must be one of {GRAPHS}')
     start = clock()
     data = ProfilingData(data_dir, manifest_sha256)
-    vg = variant_graph(data, graph, condition, facts_dir, facts_sha256)
+    vg = variant_graph(data, graph, condition, facts_dir, facts_sha256,
+                       with_times=ALL_DESIGNS[design].time_rate is not None)
     trainer = VectorTrainer(SchemaHeteroGNN(vg, seed, device, ALL_DESIGNS[design]), data.validation_targets(),
                             rng=campaign_rng(seed, device, learning_rate), batch_size=BATCH_SIZE[HETERO],
                             validation_frequency=1, fingerprint=fingerprint, determinism=determinism,
@@ -116,7 +127,7 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
                 p.copy_(trainer.best_model['parameters'][name])
         attention = {'attention': {'epoch': trainer.best_model['epoch'],
                                    'weights': trainer.model.attention_summary()}}
-    plan = 'docs/attention-variant-plan.md' if ALL_DESIGNS[design].attention else 'docs/kg-gnn-graph-check-plan.md'
+    plan = _plan_of(ALL_DESIGNS[design])
     return {'schema_version': SCHEMA, 'plan': plan, 'status': status,
             'spec': spec, 'environment': fingerprint, 'determinism': determinism, 'graph_counts': graph_counts,
             'split': 'validation', 'test_execution': 'not_run_test_split_not_loaded',
@@ -152,8 +163,10 @@ def rescore(data_dir, manifest_sha256, result, model_path, facts_dir=None):
     if saved['epoch'] != result['selected_epoch']:
         raise ValueError(f'saved model epoch {saved["epoch"]} != selected epoch {result["selected_epoch"]}')
     data = ProfilingData(data_dir, manifest_sha256)
-    vg = variant_graph(data, spec['graph'], spec['condition'], facts_dir, spec['graph_facts_manifest_sha256'])
-    model = SchemaHeteroGNN(vg, spec['seed'], torch.device('cpu'), ALL_DESIGNS[spec.get('design', 'frozen')])
+    design = ALL_DESIGNS[spec.get('design', 'frozen')]
+    vg = variant_graph(data, spec['graph'], spec['condition'], facts_dir, spec['graph_facts_manifest_sha256'],
+                       with_times=design.time_rate is not None)
+    model = SchemaHeteroGNN(vg, spec['seed'], torch.device('cpu'), design)
     with torch.no_grad():
         for name, p in model.named_parameters():
             p.copy_(saved['parameters'][name])
