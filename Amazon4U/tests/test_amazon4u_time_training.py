@@ -149,6 +149,26 @@ class TimeTrainingTests(ProfileCase):
         self.assertLess(now[0], tt.QUEUE_LIMIT_SECONDS + 120)
         self.assertEqual(fake.calls('output'), [])
 
+    def test_a_run_given_up_in_the_queue_that_later_completes_is_recovered_without_a_push(self):
+        fake, approval = self.kaggle(['KernelWorkerStatus.QUEUED'])
+        reports = self.case / 'reports'
+        clock, sleep, _ = self.fake_clock()
+        datasets, _ = self.datasets()
+        with self.assertRaisesRegex(Amazon4UError, 'failed at queue'):
+            tt.launch(self.bundle, approval, fake.transport(), datasets, reports=reports, clock=clock, sleep=sleep)
+        failure = (reports / 'run-1.failure.json').read_bytes()
+        scenario = json.loads(fake.scenario_path.read_text())
+        fake.scenario_path.write_text(json.dumps(dict(scenario, statuses=['KernelWorkerStatus.COMPLETE'])))
+        pushes = len(fake.calls('push'))
+        record = tt.recover(self.bundle, approval, fake.transport(), reports=reports, clock=clock, sleep=sleep)
+        self.assertEqual(record['result_status'], 'run_complete')
+        self.assertEqual(record['recovered_from']['stage'], 'queue')
+        self.assertEqual(len(fake.calls('push')), pushes)
+        self.assertEqual((reports / 'run-1.failure.json').read_bytes(), failure)
+        self.assertEqual(json.loads((reports / 'run-1.recovery.json').read_text())['result'], 'collected')
+        with self.assertRaisesRegex(Amazon4UError, 'already attempted'):
+            tt.recover(self.bundle, approval, fake.transport(), reports=reports, clock=clock, sleep=sleep)
+
     def test_a_run_that_leaves_the_queue_in_time_completes(self):
         fake, approval = self.kaggle(['KernelWorkerStatus.QUEUED'] * 3 + ['KernelWorkerStatus.RUNNING',
                                                                           'KernelWorkerStatus.COMPLETE'])

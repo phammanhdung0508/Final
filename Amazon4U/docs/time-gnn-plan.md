@@ -179,6 +179,15 @@ counter does".
   (`QUEUE_LIMIT_SECONDS`) instead of waiting out the 3-hour booking. Tested first: the old
   launcher waited the whole booking (`poll_deadline_exceeded`).
 
+- 2026-11-14 16:22 UTC. Run 6 was still queued at the 30-minute limit and was given up. A
+  tiny CPU test kernel ran at once while a GPU test kernel stayed queued
+  (`data/reports/kaggle-queue-probe-v1/result.md`). The user stopped for the day.
+- 2026-11-15. Run 6 had started on Kaggle after it was given up and completed. The user:
+  "run `amazon4u-time-train-run-6-fdb9f561` already done. review it and start the rest of
+  runs." `recover` now accepts a queue-stage failure, so run 6 is collected with the
+  launch's checks and no new push. The code change gives runs 2 to 5 new sources, so they
+  run under `approval-3.json` (same cap and plan).
+
 ## Order of approvals
 
 | Call | Decision |

@@ -407,10 +407,11 @@ def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
 
 def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time.monotonic, sleep=time.sleep,
             collect=None, approve=None):
-    """Collect a launched run whose push Kaggle accepted but the CLI reported as canceled.
+    """Collect a launched run that failed before it ran: a push Kaggle accepted but the CLI
+    reported as canceled, or a kernel given up at the queue limit that later ran.
 
-    Needs the launch's reservation and its receipt-stage failure for this bundle, both kept
-    as they are. It never pushes: it adopts version 1 of the kernel, then waits, downloads
+    Needs the launch's reservation and its receipt- or queue-stage failure for this bundle,
+    both kept as they are. It never pushes: it adopts version 1 of the kernel, then waits, downloads
     and collects with the launch's own checks. Its outcome goes to `run-N.recovery.json`."""
     collect = collect or collect_profile_outputs
     approve = approve or validate_approval
@@ -424,8 +425,8 @@ def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time
     if reserved['bundle_manifest_sha256'] != manifest_sha or reserved['kernel_ref'] != ref \
             or reserved['approval_sha256'] != _sha256(approval_raw):
         raise Amazon4UError(f'run {run} reservation is not this bundle and approval; recovery refused')
-    if failure['stage'] != 'receipt' or CANCELED_PUSH not in failure['reason']:
-        raise Amazon4UError(f'run {run} did not fail on a canceled push; recovery refused')
+    if not ((failure['stage'] == 'receipt' and CANCELED_PUSH in failure['reason']) or failure['stage'] == 'queue'):
+        raise Amazon4UError(f'run {run} did not fail on a canceled push or in the queue; recovery refused')
     outcome = reports / f'run-{run}.recovery.json'
     if outcome.exists():
         raise Amazon4UError(f'run {run} recovery was already attempted; see {outcome}')
@@ -441,9 +442,10 @@ def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time
         transport.adopt(ref)
     except SubmissionUnknownError as exc:
         fail('adopt', str(exc))
-    receipt_fields = {'version_ref': f'{ref}/v1', 'acknowledged_version': 1,
-                      'timeout': manifest['timeout_seconds'], 'accelerator': ACCELERATOR,
-                      'url': f'https://www.kaggle.com/code/{ref}', 'acknowledged_by': 'status_on_recovery'}
+    receipt_fields = failure['receipt'] if failure['stage'] == 'queue' else {
+        'version_ref': f'{ref}/v1', 'acknowledged_version': 1, 'timeout': manifest['timeout_seconds'],
+        'accelerator': ACCELERATOR, 'url': f'https://www.kaggle.com/code/{ref}',
+        'acknowledged_by': 'status_on_recovery'}
     record = _finish(manifest, transport, reports, {**reserved, **fields}, receipt_fields, fail, collect,
                      clock, sleep)
     _write_once(outcome, {'run': run, 'kernel_ref': ref, **fields, 'result': 'collected',

@@ -13,11 +13,13 @@ the kernel never starts. GPU quota is not the cause, and neither is another runn
 |---|---|---|
 | 2026-11-09 | Attention run 1 (`amazon4u-attention-train-run-1-ef1fa8b0`) | Queued about 20 hours, never started |
 | 2026-11-14 | Time run 1 (`amazon4u-time-train-run-1-fdb9f561`) | Queued about 2 hours with a full 30-hour weekly quota and nothing else running. The user canceled it on the website. Kaggle showed `CANCEL_ACKNOWLEDGED`, then `QUEUED` again |
+| 2026-11-14 | Time run 6 (`amazon4u-time-train-run-6-fdb9f561`), the repeat of run 1 | Still queued at the 30-minute limit; the guard gave it up after 31 minutes instead of 3 h 15 min. Its Kaggle settings equal attention run 11's, which started at once, except the kernel name. Two stuck kernels in a row weakens the guess that each is one stuck kernel; a backlog on Kaggle's GPU side that day is as likely |
 
-Every other run in these batches left the queue within minutes. The cause is on Kaggle's side
-and is not known. Treat it as a guess that it is one stuck kernel, not a full queue: in both
-cases a new kernel with the same settings started at once (attention run 11 ran in about one
-hour).
+Every other earlier run left the queue within minutes. The cause is on Kaggle's side and is
+not known. After attention run 1, a new kernel with the same settings started at once
+(attention run 11 ran in about one hour). After time run 1, the new kernel (run 6) stayed
+queued too. So a repeat does not always help, and a GPU backlog on Kaggle's side that day is
+a likely cause. That is a guess; we cannot see Kaggle's queue.
 
 ## Why it hurt
 
@@ -40,12 +42,16 @@ hour).
    re-sends. The time launcher uses `QUEUE_LIMIT_SECONDS = 1800` (30 minutes). Tests:
    `tests/test_amazon4u_time_training.py`, a run still queued at the limit and a run that
    leaves the queue in time.
-2. **Cancel or delete the stuck kernel on the Kaggle website.** The failure reason says so.
+2. **Check whether it ran later.** A kernel given up in the queue can still start afterwards
+   (time run 6 did, and completed). `recover` then collects it with the launch's own checks,
+   without a new push. It accepts a `queue`-stage failure as well as a canceled push, and
+   records the outcome in `run-N.recovery.json`.
+3. **Cancel or delete the stuck kernel on the Kaggle website**, if it has not run. The failure reason says so.
    Check afterwards that it does not show `QUEUED` again; delete it if it does.
-3. **Repeat the run under a new run number.** Use the same settings and a new kernel. The old
+4. **Repeat the run under a new run number.** Use the same settings and a new kernel. The old
    run stays recorded as failed, as the project rules require. Attention run 11 repeats
    attention run 1, and time run 6 repeats time run 1 (`REPLACEMENTS` in each launcher).
-4. **Size the cap for one stuck run.** A stuck run keeps its booking, so a batch cap should
+5. **Size the cap for one stuck run.** A stuck run keeps its booking, so a batch cap should
    leave room for one extra booking. The time batch cap became 12 hours for this reason.
 
 ## For the next batch
