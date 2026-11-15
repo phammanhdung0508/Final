@@ -188,6 +188,71 @@ counter does".
   launch's checks and no new push. The code change gives runs 2 to 5 new sources, so they
   run under `approval-3.json` (same cap and plan).
 
+- 2026-11-15 05:21 UTC. Runs 2 to 5 collected; every run's CPU re-score reproduced its
+  recorded validation metrics exactly. Runs: 1 stuck (never trained), 6 = repeat of 1.
+
+## Result (validation, all ratings, exploratory)
+
+Picked by the fixed rule: tuning run 6 (learning rate 0.0005, best of 0.0005 / 0.001 / 0.002,
+NDCG@10 0.03046 / 0.02982 / 0.02845) and final runs 4 and 5 at 0.0005. Each saved model was
+rescored again through the step 1 scorer path and reproduced exactly. Seed-averaged; paired
+bootstrap 10,000 resamples, seed 12345 (`data/reports/time-training-v1/evaluation.json`,
+script `evaluate.py` beside it).
+
+| Model | NDCG@10 | HitRate@10 |
+|---|---|---|
+| Time KG + GNN | 0.03050 | 0.05725 |
+| New KG + GNN | 0.03063 | 0.05694 |
+| LightGCN | 0.03131 | 0.05841 |
+| New KG + GNN + 0.3 x 1a counter (step 1, free blend) | 0.03865 | 0.07009 |
+| Time KG + GNN + 0.3 x 1a counter (weight chosen in step 1; no bootstrap) | 0.03875 | 0.07024 |
+
+| Contrast (NDCG@10) | Difference | 95% interval | Clear |
+|---|---|---|---|
+| Time KG + GNN minus New KG + GNN | -0.00013 | -0.00059 to +0.00033 | no |
+| Time KG + GNN minus the free blend | -0.00815 | -0.00896 to -0.00737 | no (clearly worse) |
+| Time KG + GNN minus LightGCN | -0.00081 | -0.00155 to -0.00008 | no (worse, interval below zero) |
+
+**Verdict (agent, against the fixed reading rule).** Training with time does not help: the
+time model ties New KG + GNN and stays below LightGCN. It is far below the untrained free
+blend, so the variant is not worth keeping. Most of step 1's gain comes from the
+"bought by the same shoppers" counter, which a weighted user mean cannot learn. Per the
+user's rule, the ratings 4+ runs are not proposed, since the result is not promising.
+Validation only; no test run; frozen v2.2.0 results unchanged.
+
+## Why it did not help (exploratory follow-up, 2026-11-15)
+
+The user asked to check two of the agent's guesses. Both checks use saved per-user scores
+only (`data/reports/time-training-v1/why.py`, `why.json`); no training, no GPU, validation
+only. Paired bootstrap 10,000 resamples, seed 12345, per row; four group intervals, unadjusted.
+
+Short histories (guess 3). Time KG + GNN minus New KG + GNN, NDCG@10, by training purchases:
+
+| Purchases | Shoppers | Difference | 95% interval |
+|---|---|---|---|
+| 3 | 16,952 | -0.00052 | -0.00139 to +0.00036 |
+| 4-5 | 17,266 | -0.00057 | -0.00143 to +0.00029 |
+| 6-9 | 13,287 | -0.00033 | -0.00126 to +0.00062 |
+| 10+ | 9,872 | **+0.00157** | **+0.00049 to +0.00267** |
+
+**Supported.** Time weighting clearly helps shoppers with 10 or more purchases (about +8%)
+and does nothing clear for shorter histories. Those make up 83% of shoppers, so the overall
+result is a tie.
+
+Training undoes recency (guess 1). The 1g recency profile, applied after training:
+
+| Saved model | Unchanged | With 1g | Gain | 95% interval |
+|---|---|---|---|---|
+| New KG + GNN | 0.03063 | 0.03218 | +0.00155 | +0.00095 to +0.00216 |
+| Time KG + GNN | 0.03050 | 0.03086 | +0.00036 | -0.00016 to +0.00089 |
+
+**Not supported.** The gain from adding recency afterwards mostly disappears on the time
+model, so training did learn recency instead of undoing it. The agent's guess was wrong.
+
+Reading: the time model uses recency as designed, but recency only matters for the few
+shoppers with long histories. The 10+ win is one of four unadjusted group intervals, so it
+is a lead, not a result.
+
 ## Order of approvals
 
 | Call | Decision |
