@@ -32,6 +32,8 @@ def fixture(batch, model="kg_v2_c", *, condition="all_ratings", seed=42, lr=0.00
             spec["design"] = "no_matrices"
         if batch == "attention-training-v1":
             spec["design"] = "no_matrices_attention"
+        if batch == "time-training-v1":
+            spec["design"] = "no_matrices_time"
     selected = {"NDCG@5": 0.02, "NDCG@10": 0.03, "NDCG@20": 0.04,
                 "HitRate@5": 0.04, "HitRate@10": 0.06, "HitRate@20": 0.08, "CatalogCoverage@10": 0.15}
     epochs = []
@@ -123,6 +125,17 @@ class ParseResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "explicit source profile"):
             loader.parse_result(json.dumps(data).encode(), "attention-training-v1", "run-2", Path("/e"))
         self.assertNotIn("attention-training-v1", loader.BATCHES)
+
+    def test_time_profile_labels_only_its_design_and_stays_out_of_the_default_import(self):
+        data = fixture("time-training-v1", "kg_v2_c")
+        record = loader.parse_result(json.dumps(data).encode(), "time-training-v1", "run-6",
+                                     Path("/evidence/result.json"), profile="time-training-v1")
+        self.assertEqual(dict(record.tags)["model"], "Time KG + GNN")
+        changed = dict(data, spec=dict(data["spec"], design="no_matrices"))
+        with self.assertRaises(ValueError):
+            loader.parse_result(json.dumps(changed).encode(), "time-training-v1", "run-1",
+                                Path("/evidence/result.json"), profile="time-training-v1")
+        self.assertNotIn("time-training-v1", loader.BATCHES)
 
     def test_fail_closed_on_schema_identity_status_design_and_stage(self):
         cases = [
@@ -500,6 +513,23 @@ class LocalStoreTests(unittest.TestCase):
         self.client().delete_tag(run.info.run_id, "source_profile")
         with self.assertRaisesRegex(ValueError, "tag source_profile"):
             verifier.verify_dashboard(self.source, self.store)
+
+    def test_verifier_requires_exactly_the_time_runs_when_their_folder_exists(self):
+        batch = "time-training-v1"
+        specs = [(42, 0.0005), (42, 0.001), (42, 0.002), (2026, 0.001), (3407, 0.001)]
+        for i, (seed, lr) in zip((6, 2, 3, 4, 5), specs):
+            path = self.source / batch / "runs" / f"run-{i}" / "result.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(fixture(batch, condition="all_ratings", seed=seed, lr=lr)))
+        self.before = snapshot(self.source)
+        loader.import_runs(self.source, self.store)
+        with self.assertRaisesRegex(ValueError, "expected 69 stored runs, got 64"):
+            verifier.verify_dashboard(self.source, self.store)
+        self.assertEqual(loader.import_runs(self.source, self.store, (batch,), profile=batch),
+                         {"created": 5, "recovered": 0, "skipped": 0})
+        report = verifier.verify_dashboard(self.source, self.store)
+        self.assertEqual((report["stored_count"], report["batch_counts"][batch]), (69, 5))
+        self.assertEqual(report["model_counts"]["Time KG + GNN"], 5)
 
     def test_all_64_repeated_import_and_independent_verifier(self):
         self.assertEqual(loader.import_runs(self.source, self.store), {"created": 64, "recovered": 0, "skipped": 0})

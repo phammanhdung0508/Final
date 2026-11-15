@@ -350,7 +350,7 @@ def collect_profile_outputs(download_dir, dest, *, manifest, record_fields, log,
 
 
 def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
-           clock=time.monotonic, sleep=time.sleep, collect=None, approve=None, ledger=None):
+           clock=time.monotonic, sleep=time.sleep, collect=None, approve=None, ledger=None, queue_limit=None):
     """Approved push, bounded wait, collection and record for one run; never retried.
 
     `collect` checks and files the downloaded outputs; it defaults to the profiling
@@ -402,15 +402,16 @@ def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS,
         fail('receipt', str(exc))
     receipt_fields = {k: receipt[k] for k in ('version_ref', 'acknowledged_version', 'timeout',
                                                'accelerator', 'url', 'acknowledged_by') if k in receipt}
-    return _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep)
+    return _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep, queue_limit)
 
 
 def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time.monotonic, sleep=time.sleep,
             collect=None, approve=None):
-    """Collect a launched run whose push Kaggle accepted but the CLI reported as canceled.
+    """Collect a launched run that failed before it ran: a push Kaggle accepted but the CLI
+    reported as canceled, or a kernel given up at the queue limit that later ran.
 
-    Needs the launch's reservation and its receipt-stage failure for this bundle, both kept
-    as they are. It never pushes: it adopts version 1 of the kernel, then waits, downloads
+    Needs the launch's reservation and its receipt- or queue-stage failure for this bundle,
+    both kept as they are. It never pushes: it adopts version 1 of the kernel, then waits, downloads
     and collects with the launch's own checks. Its outcome goes to `run-N.recovery.json`."""
     collect = collect or collect_profile_outputs
     approve = approve or validate_approval
@@ -424,8 +425,8 @@ def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time
     if reserved['bundle_manifest_sha256'] != manifest_sha or reserved['kernel_ref'] != ref \
             or reserved['approval_sha256'] != _sha256(approval_raw):
         raise Amazon4UError(f'run {run} reservation is not this bundle and approval; recovery refused')
-    if failure['stage'] != 'receipt' or CANCELED_PUSH not in failure['reason']:
-        raise Amazon4UError(f'run {run} did not fail on a canceled push; recovery refused')
+    if not ((failure['stage'] == 'receipt' and CANCELED_PUSH in failure['reason']) or failure['stage'] == 'queue'):
+        raise Amazon4UError(f'run {run} did not fail on a canceled push or in the queue; recovery refused')
     outcome = reports / f'run-{run}.recovery.json'
     if outcome.exists():
         raise Amazon4UError(f'run {run} recovery was already attempted; see {outcome}')
@@ -441,9 +442,10 @@ def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time
         transport.adopt(ref)
     except SubmissionUnknownError as exc:
         fail('adopt', str(exc))
-    receipt_fields = {'version_ref': f'{ref}/v1', 'acknowledged_version': 1,
-                      'timeout': manifest['timeout_seconds'], 'accelerator': ACCELERATOR,
-                      'url': f'https://www.kaggle.com/code/{ref}', 'acknowledged_by': 'status_on_recovery'}
+    receipt_fields = failure['receipt'] if failure['stage'] == 'queue' else {
+        'version_ref': f'{ref}/v1', 'acknowledged_version': 1, 'timeout': manifest['timeout_seconds'],
+        'accelerator': ACCELERATOR, 'url': f'https://www.kaggle.com/code/{ref}',
+        'acknowledged_by': 'status_on_recovery'}
     record = _finish(manifest, transport, reports, {**reserved, **fields}, receipt_fields, fail, collect,
                      clock, sleep)
     _write_once(outcome, {'run': run, 'kernel_ref': ref, **fields, 'result': 'collected',
@@ -451,9 +453,30 @@ def recover(bundle_dir, approval_path, transport, *, reports=REPORTS, clock=time
     return record
 
 
-def _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep):
-    """Wait for version 1 of the pushed kernel, download its outputs and collect them."""
+def _wait_to_start(ref, transport, queue_limit, clock, sleep):
+    """True once version 1 is no longer queued; False if it is still queued after `queue_limit` s.
+
+    Kaggle has twice left a pushed kernel queued for hours with a full GPU quota and nothing
+    else running (docs/kaggle-stuck-queue.md). Such a kernel never starts, so waiting out the
+    whole booking only delays the replacement run."""
+    start = clock()
+    while clock() - start <= queue_limit:
+        res = transport.status(ref, version=1)
+        if res.get('returncode', 1) != 0 or str(res.get('status', '')).strip().lower() != 'queued':
+            return True
+        sleep(POLL_INTERVAL_SECONDS)
+    return False
+
+
+def _finish(manifest, transport, reports, fields, receipt_fields, fail, collect, clock, sleep, queue_limit=None):
+    """Wait for version 1 of the pushed kernel, download its outputs and collect them.
+
+    With `queue_limit`, a kernel still queued after that many seconds fails at stage `queue`."""
     run, ref = manifest['run'], manifest['kernel_ref']
+    if queue_limit is not None and not _wait_to_start(ref, transport, queue_limit, clock, sleep):
+        fail('queue', f'still queued after {queue_limit} s; it may start later, so cancel it on the Kaggle '
+                      'website and repeat the run under a new run number (docs/kaggle-stuck-queue.md)',
+             receipt=receipt_fields)
     deadline = manifest['timeout_seconds'] + QUEUE_MARGIN_SECONDS
     status = poll_kernel_status(ref, 1, transport, max_polls=deadline // POLL_INTERVAL_SECONDS + 1,
                                 deadline_seconds=deadline, poll_interval=POLL_INTERVAL_SECONDS,
