@@ -101,6 +101,7 @@ add a row and enforce it at the highest level that works.
 |---|---|
 | Never edit byte-frozen documents (protocol baselines, checkpoint-payload prefix), including prose cleanup | `scripts/scan_unslop.py` refuses them; `tests/test_protocol_lifecycle.py` and `tests/test_checkpoint_payload.py` (V02) fail on any byte change |
 | Implementation work happens in a worktree, not in main | This file only; no check can see where an agent writes before commit |
+| A Kaggle run that stays `QUEUED` is given up after a queue limit, canceled on the website and repeated under a new run number; never wait out the booking (`docs/kaggle-stuck-queue.md`) | `queue_limit` in `amazon4u_profile.launch`; `tests/test_amazon4u_time_training.py` queue tests |
 
 ## Glossary
 

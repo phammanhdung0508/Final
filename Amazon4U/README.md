@@ -64,6 +64,12 @@ Notes:
   come from an unchecked title rule that covers 39% of products. Old against recent
   interests is about time, not the KG. Re-buying the exact same product never happens in
   the training data.
+- Purchase time, checked later as exploratory work on validation (2026-11-15): time helps
+  through a "bought by the same shoppers" counter. Added to a saved model it gives about
+  +26% NDCG@10. Building time into the KG + GNN itself does not help. It ties New KG + GNN
+  and only shoppers with 10 or more purchases gain. See
+  [`docs/time-signal-plan.md`](docs/time-signal-plan.md) and
+  [`docs/time-gnn-plan.md`](docs/time-gnn-plan.md).
 - All evidence above uses training data only. 86% of ratings are 4 or 5 stars, so "liked"
   adds little over "bought".
 - The KG is small. It has 4 relation types, against 9 to 42 in the KGAT research

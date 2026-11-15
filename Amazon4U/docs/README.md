@@ -72,6 +72,9 @@ File-name prefixes also group docs: `checkpoint-*`, `o-offline-*`, `training-har
 | [final-test-results.md](final-test-results.md) | Final test results and answers to the main question and RQ1 to RQ3 | current |
 | [rq4-new-product-proposal.md](rq4-new-product-proposal.md) | Proposal only: RQ4, recommending products with no sales yet; not planned or run | proposal |
 | [attention-variant-plan.md](attention-variant-plan.md) | Attention KG + GNN: plan, 10 Kaggle runs and validation result (done, validation only: no gain over New KG + GNN or LightGCN) | current |
+| [time-signal-plan.md](time-signal-plan.md) | Purchase time, step 1: untrained time counters and time on saved models (done, validation only: the co-purchase counter blend gives about +26%) | current |
+| [time-gnn-plan.md](time-gnn-plan.md) | Purchase time, step 2: time-weighted KG + GNN, 5 Kaggle runs and validation result (done: ties New KG + GNN; only 10+ purchase shoppers gain) | current |
+| [kaggle-stuck-queue.md](kaggle-stuck-queue.md) | Kaggle runs that stay queued and never start: what happened, the queue limit guard and the recovery steps | current |
 | [mlflow-dashboard-plan.md](mlflow-dashboard-plan.md) | Plan for a local MLflow dashboard of the 64 training runs (approved, implemented, committed 2026-11-12; attention runs added, 74 in all) | current |
 | [mlflow-dashboard.md](mlflow-dashboard.md) | How to start the MLflow dashboard and load new training runs | current |
 | [research-training-plan.md](research-training-plan.md) | Plan to train KG + GNN on the extended graph and with no facts (done, validation only) | current |
