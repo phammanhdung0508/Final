@@ -38,6 +38,7 @@
   },
   "per_user_results": "stable_user_ID_order_with_metric_route_eligibility_and_checkpoint_provenance",
   "bootstrap": {
+    "applies_to": "amazon4u-protocol-v2.x; v3.0.0 contrasts are in configs/protocol-v3-plan.json",
     "method": "paired_user_percentile_bootstrap",
     "replicates": 10000,
     "seed": 12345,

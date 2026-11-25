@@ -22,7 +22,7 @@
     },
     "new_implementation_verification_experiment_or_deployment_authority": false
   },
-  "protocol_version": "amazon4u-protocol-v2.2.0",
+  "protocol_version": "amazon4u-protocol-v3.0.0",
   "lifecycle_state": "IMPLEMENTATION_REGRESSION_VERIFICATION",
   "decision_status": "step_3c_differentiable_models_graphs_integrated_regression_verified_execution_pending",
   "execution_revision": null,
@@ -872,7 +872,7 @@
   "deployment_decision": "NOT_AUTHORIZED",
   "profiling_scope": null,
   "comparative_training_scope": null,
-  "baseline_manifest": "configs/protocols/v2.2.0/baseline-manifest.json",
+  "baseline_manifest": "configs/protocols/v3.0.0/baseline-manifest.json",
   "documentation": "docs/protocol-lifecycle.md",
   "lifecycle_order": [
     "DRAFT",
@@ -1134,6 +1134,31 @@
       "comparative_results_note": "validation results only, recorded in the amendment documents",
       "profiling_or_training_authorized_by_event": false,
       "final_test_authorized_by_user": "Musical_Instruments, local CPU, run once",
+      "deployment_decision": "NOT_AUTHORIZED"
+    },
+    {
+      "event": "protocol_v3_0_0_methods_and_graph_amendment",
+      "from_state": "IMPLEMENTATION_REGRESSION_VERIFICATION",
+      "to_state": "IMPLEMENTATION_REGRESSION_VERIFICATION",
+      "prior_protocol_version": "amazon4u-protocol-v2.2.0",
+      "protocol_version": "amazon4u-protocol-v3.0.0",
+      "version_bump": "major_core_methods_and_core_graph",
+      "approval": "user_approved_v3_0_0_plan_2026-11-25",
+      "user_words": [
+        "About six drafts, yes, approved",
+        "You may start step 1 please"
+      ],
+      "amendment_documents": [
+        "docs/protocol-v3-amendment-proposal.md",
+        "configs/protocol-v3-plan.json"
+      ],
+      "baseline_manifest": "configs/protocols/v3.0.0/baseline-manifest.json",
+      "prior_baseline_manifest": "configs/protocols/v2.2.0/baseline-manifest.json",
+      "heldout_model_results_exposed": true,
+      "heldout_results_note": "Musical_Instruments test seen once under v2.2.0; v3.0.0 does not reuse that test split",
+      "comparative_or_tuning_results_exposed": true,
+      "comparative_results_note": "v2.2.0 validation and test results and later validation-only variants, recorded in their documents",
+      "profiling_or_training_authorized_by_event": false,
       "deployment_decision": "NOT_AUTHORIZED"
     }
   ]

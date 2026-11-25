@@ -1,5 +1,7 @@
 # KG-only scoring — agreed mathematical specification
 
+> **Protocol v3.0.0 (2026-11-25): earlier approach.** The core KG-only is now personalized PageRank over the v3.0.0 graph (C2, D3). This IDF-cosine specification stays as the v2.2.0 method and its results stay on record. See [`protocol-v3-amendment-proposal.md`](protocol-v3-amendment-proposal.md) and [`configs/protocol-v3-plan.json`](../configs/protocol-v3-plan.json).
+
 **Status:** user-approved before implementation. No scorer or ranking tests have
 been implemented/run by this documentation update. This completes the previously
 unresolved IDF, profile and missing-channel decisions in Block 1. The overall

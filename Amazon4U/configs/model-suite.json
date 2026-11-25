@@ -122,5 +122,15 @@
   "learned_ID_encoder_claim": "transductive_no_inductive_cold_start_claim",
   "remaining_training_hyperparameters_status": "frozen_in_amazon4u_protocol_v2.1.0_training_authorization_pending",
   "implementation_status": "documented_not_yet_implemented",
-  "training_authorized": false
+  "training_authorized": false,
+  "v3_0_0": {
+    "plan": "configs/protocol-v3-plan.json",
+    "core_roles": {
+      "Popularity": "unchanged",
+      "LightGCN": "unchanged",
+      "KG-only": "personalized PageRank over the v3.0.0 graph; replaces the IDF-cosine specification above",
+      "Heterogeneous KG+GNN": "no-matrices design (scripts/graph_variants.py no_matrices); replaces the frozen design above"
+    },
+    "earlier_approach_specifications": ["model_specifications.KG-only", "model_specifications.Heterogeneous KG+GNN"]
+  }
 }

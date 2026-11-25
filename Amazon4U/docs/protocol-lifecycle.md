@@ -2,6 +2,16 @@
 
 > **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
 
+## Protocol v3.0.0 (2026-11-25)
+
+The user approved the v3.0.0 plan ("About six drafts, yes, approved"; "You may start step 1
+please"). `configs/protocol-lifecycle.json` now names `amazon4u-protocol-v3.0.0`, frozen in
+`configs/protocols/v3.0.0/` with v2.2.0 as predecessor. It is a **major** bump: core methods
+and the core graph change. Amendment: [`protocol-v3-amendment-proposal.md`](protocol-v3-amendment-proposal.md);
+machine-readable plan: `configs/protocol-v3-plan.json`. The freeze authorizes no graph build,
+training, Kaggle run or test-split use. The Musical_Instruments test results of v2.2.0 were
+seen before this freeze; v3.0.0 does not use that test split.
+
 ## Current record, implementation and regression verification
 
 - Protocol: **`amazon4u-protocol-v2.0.0`**, following the user-approved

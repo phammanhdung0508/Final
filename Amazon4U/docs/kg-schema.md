@@ -1,5 +1,7 @@
 # KG-v1: structural training graph
 
+> **Protocol v3.0.0 (2026-11-25): earlier approach.** KG-v1 is retired as a research graph (C1). Its results stay on record and are not used in new comparisons. The v3.0.0 graph is the extended graph (KG-v2 + C) with brand resolution, most-specific category links and new product-to-product relations (D6), built and checked before any v3.0.0 run. See [`protocol-v3-amendment-proposal.md`](protocol-v3-amendment-proposal.md) and [`configs/protocol-v3-plan.json`](../configs/protocol-v3-plan.json).
+
 **Implemented graph schema**, fixed in `configs/kg-v1.json` before any model
 training. Graph construction and the v1.0.0 baseline protocol are frozen,
 not execution readiness. Profiling and training are not authorized; see

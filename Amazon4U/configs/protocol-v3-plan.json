@@ -1,0 +1,122 @@
+{
+  "schema_version": "amazon4u-protocol-v3-plan-v1",
+  "protocol_version": "amazon4u-protocol-v3.0.0",
+  "amendment_document": "docs/protocol-v3-amendment-proposal.md",
+  "approval": "user_approved_v3_0_0_plan_2026-11-25",
+  "user_words": [
+    "D1, D2 and D5 of course yes.",
+    "I agree",
+    "About six drafts, yes, approved",
+    "You may start step 1 please"
+  ],
+  "authorizes_training_or_runs": false,
+  "core_models": {
+    "Popularity": {"status": "unchanged_from_v2_2_0"},
+    "LightGCN": {"status": "unchanged_from_v2_2_0"},
+    "KG-only": {
+      "method": "personalized_pagerank",
+      "replaces": "IDF_cosine_KG-only_v2_2_0",
+      "specification": "docs/protocol-v3-amendment-proposal.md#new-kg-only-personalized-pagerank-c2-c3-d3",
+      "restart_rate_grid": [0.15, 0.3, 0.5],
+      "fact_link_weight_grid": [0.5, 1, 2],
+      "no_facts_control_fact_link_weight": 0,
+      "purchase_link_weight": 1,
+      "step_count": "ceil(ln(0.001) / ln(1 - restart_rate))",
+      "selection_metric": "validation_NDCG@10",
+      "exact_selection_ties": "first_grid_entry_in_listed_order"
+    },
+    "KG + GNN": {
+      "method": "no_matrices_heterogeneous_encoder",
+      "replaces": "frozen_design_heterogeneous_encoder_with_relation_matrices",
+      "code": "scripts/graph_variants.py DESIGNS['no_matrices']",
+      "training_amendment": "configs/nomatrix-training-amendment.json",
+      "control": "KG + GNN no facts"
+    }
+  },
+  "earlier_approaches": [
+    "KG-v1 graph",
+    "IDF_cosine_KG-only (docs/kg-only-scoring.md)",
+    "frozen_design KG + GNN with relation matrices (docs/heterogeneous-encoder.md)"
+  ],
+  "graph": {
+    "base": "extended graph KG-v2 + C",
+    "fixes": {
+      "O1": "brand_resolution",
+      "O2": "most_specific_category_only (same as G1)",
+      "O5": "new product-to-product relations: same_series, accessory_for, brand_parent"
+    },
+    "accessory_for_method": "docs/accessory-for-linking.md (user's own LLM agent; project tools and review)",
+    "build_before_any_v3_run": true,
+    "quality_thresholds": {
+      "hand_check_sample_size": 50,
+      "hand_check_seed": 20261125,
+      "merged_brands_min_correct_share": 0.9,
+      "each_O5_relation_min_correct_share": 0.9,
+      "instrument_family_correct_share": "report_only_below_0.8_stated_as_limit",
+      "property_completeness": "not_lower_than_v2_2_0_for_category_brand_attribute_family",
+      "brands_with_two_or_more_products_share": "higher_than_v2_2_0 (0.48)",
+      "coherency": "hard_fail",
+      "brand_name_variants_max": 10,
+      "category_links_per_categorised_product": 1,
+      "largest_category_node_max_product_share": 0.5,
+      "on_failure": "fix_build_rule_and_rebuild_never_change_threshold"
+    },
+    "O5_relation_rules": {"min_lift": 1.5, "min_product_share": 0.01, "lift_method": "scripts/relation_lift.py"},
+    "link_type_check": {
+      "model": "KG-only personalized_pagerank at the chosen setting per condition",
+      "keep_if": "removing_the_link_type_lowers_NDCG@10_with_paired_interval_below_zero_in_at_least_one_condition",
+      "purchase_links_always_kept": true,
+      "before": ["G2-G5", "any v3 KG + GNN run"]
+    }
+  },
+  "model_options": {
+    "order": ["G2", "G3", "G4", "G5"],
+    "G2": "one layer with separate metapath vectors",
+    "G3": "score distillation from the trained LightGCN",
+    "G4": "uniformity loss",
+    "G5": "neighbour attention without learned matrices (dot-product softmax within a relation)",
+    "keep_rule": "added to the best model so far; kept only if NDCG@10 improves with a paired validation interval above zero",
+    "each_needs_run_approval": true
+  },
+  "musical_instruments": {
+    "splits": ["validation"],
+    "test_split_reused": false,
+    "reuse_v2_2_0_validation_runs": ["Popularity", "LightGCN"],
+    "optimism_note_required_in_report": true
+  },
+  "fresh_category_final_test": {
+    "category": "Electronics",
+    "gate": "final v3 KG + GNN minus LightGCN on Musical_Instruments validation NDCG@10 has a paired interval above zero in at least one feedback condition",
+    "if_gate_fails": "v3.0.0 stays validation-only and the report says so",
+    "before_any_Electronics_result": ["profiling run", "budget approval", "frozen Electronics test plan"],
+    "agent_recommended_fallback_not_agreed": "Toys_and_Games if Electronics does not fit the budget"
+  },
+  "bootstrap": {
+    "replicates": 10000,
+    "seed": 12345,
+    "interval": "95% percentile",
+    "metrics": ["NDCG@10", "HitRate@10"],
+    "conditions": ["all_ratings", "ratings_ge_4"],
+    "musical_instruments_validation_contrasts": [
+      ["KG + GNN", "Popularity"],
+      ["KG + GNN", "LightGCN"],
+      ["KG + GNN", "KG-only"],
+      ["KG + GNN", "KG + GNN no facts"],
+      ["KG-only", "Popularity"],
+      ["KG-only", "LightGCN"],
+      ["KG-only", "KG-only no facts"],
+      ["KG + GNN", "v2.2.0 New KG + GNN"]
+    ],
+    "musical_instruments_interval_count": 32,
+    "electronics_test_contrasts": "the first 7 Musical_Instruments contrasts, 28 intervals, frozen in the Electronics test plan",
+    "model_option_tests": "one interval per G2-G5 keep-or-drop test, reported separately"
+  },
+  "unchanged_from_v2_2_0": [
+    "data scope and publisher split",
+    "metrics, tie rule, candidate and cold-start rules",
+    "seeds 42, 2026, 3407",
+    "leakage rules and KG + GNN batch target masking",
+    "feedback conditions (D5)",
+    "research questions"
+  ]
+}
