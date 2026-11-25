@@ -20,8 +20,11 @@ Keep this section short and edit it in place. Record phase results in
 `data/reports/*/review.json`, not here. Earlier status and phase history is in
 `docs/agents-history.md` and grants no current authority.
 
-- Protocol `amazon4u-protocol-v2.2.0` (final test plan frozen 2026-11-02,
-  `docs/final-test-plan.md`), lifecycle state
+- Protocol `amazon4u-protocol-v3.0.0` (frozen 2026-11-25, major: new KG-only and
+  KG + GNN core methods and a fixed graph; `docs/protocol-v3-amendment-proposal.md`,
+  `configs/protocol-v3-plan.json`). v2.2.0 and its Musical_Instruments final test stay
+  on record; that test split is not reused. v3.0.0 runs on Musical_Instruments
+  validation first; Electronics is tested only if the agreed gate passes. Lifecycle state
   `IMPLEMENTATION_REGRESSION_VERIFICATION`. A state or version change, graph build,
   audit or accepted milestone is not permission to train. See
   `docs/protocol-lifecycle.md` and `configs/protocol-lifecycle.json`.
@@ -224,6 +227,10 @@ execution, revision budget, task reopening, research or deployment authority.
   approved: one category's training event can occur after another's target.
 - KG-v1 nodes: User, Product, CategoryPath, Brand. Relations: `rated`, `belongs_to`,
   `category_child_of`, `has_brand`. Only training users/products become nodes.
+  Under v3.0.0, KG-v1 is an earlier approach. The research graph is the extended graph
+  (KG-v2 + C) with brand resolution, most-specific category links and new
+  product-to-product relations, built from training products only and checked against
+  `configs/protocol-v3-plan.json` quality thresholds before any v3.0.0 run.
 - Metadata allowlist: `parent_asin`, observed `categories` path prefixes and
   explicit string `details.Brand`. Do not treat `store`/`Manufacturer` as brand in the
   core KG-v1. Exception: the labeled KG-v2 variants (KG-only, and KG + GNN on KG-v2 + C)
@@ -310,7 +317,11 @@ execution, revision budget, task reopening, research or deployment authority.
 
 ## Agreed core models
 
-- Core: Popularity, LightGCN, KG-only and Heterogeneous KG + GNN.
+- Core: Popularity, LightGCN, KG-only and Heterogeneous KG + GNN. Under v3.0.0,
+  KG-only is personalized PageRank and KG + GNN is the no-matrices design, each with a
+  no-facts control (`configs/protocol-v3-plan.json`). The rules below describe the
+  v2.2.0 designs, now earlier approaches; shared training, masking and leakage rules
+  still apply.
   LightGCN is not optional. Block 1 freezes 64d LightGCN
   with 3 layers/mean 0 to 3/dot product, and 2-layer 64d learned-ID heterogeneous
   GraphSAGE-style/dot product. Sampling/profiling execution details remain pending.
