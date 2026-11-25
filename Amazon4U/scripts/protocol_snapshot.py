@@ -6,7 +6,8 @@ lifecycle record and compute plan are mutable and never frozen. Refuses to overw
 existing version directory. See docs/protocol-lifecycle.md.
 
 Usage: python -m scripts.protocol_snapshot --version v2.1.0 --predecessor v2.0.0 \\
-           --amendment docs/<amendment>.md --approval <slug> [--add docs/<file>.md ...]
+           --amendment docs/<amendment>.md --approval <slug> [--add docs/<file>.md ...] \\
+           [--heldout-exposed-note <text>]
 """
 
 import argparse
@@ -24,7 +25,7 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def snapshot(version, predecessor, *, amendment, approval, add=(), root=ROOT):
+def snapshot(version, predecessor, *, amendment, approval, add=(), heldout_exposed_note=None, root=ROOT):
     protocols = root / 'configs/protocols'
     old_path = protocols / predecessor / 'baseline-manifest.json'
     old = json.loads(old_path.read_text())
@@ -59,7 +60,7 @@ def snapshot(version, predecessor, *, amendment, approval, add=(), root=ROOT):
         'profiling_authorized_by_freeze': False,
         'training_authorized_by_freeze': False,
         'deployment_decision': 'NOT_AUTHORIZED',
-        'heldout_model_results_exposed': False,
+        'heldout_model_results_exposed': heldout_exposed_note is not None,
         'prior_split_metadata_audits_already_performed': True,
         'hash_algorithm': 'SHA-256',
         'predecessor_manifest': f'configs/protocols/{predecessor}/baseline-manifest.json',
@@ -68,6 +69,8 @@ def snapshot(version, predecessor, *, amendment, approval, add=(), root=ROOT):
         'approval': approval,
         'files': files,
     }
+    if heldout_exposed_note is not None:
+        manifest['heldout_model_results_note'] = heldout_exposed_note
     (out / 'baseline-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     return manifest
 
@@ -79,9 +82,11 @@ def main(argv=None):
     ap.add_argument('--amendment', required=True)
     ap.add_argument('--approval', required=True)
     ap.add_argument('--add', action='append', default=[])
+    ap.add_argument('--heldout-exposed-note', help='held-out results seen before this freeze, and why the version does not reuse them')
     args = ap.parse_args(argv)
     manifest = snapshot(args.version, args.predecessor, amendment=args.amendment,
-                        approval=args.approval, add=args.add)
+                        approval=args.approval, add=args.add,
+                        heldout_exposed_note=args.heldout_exposed_note)
     print(json.dumps({'protocol_version': manifest['protocol_version'], 'files': len(manifest['files'])}))
 
 

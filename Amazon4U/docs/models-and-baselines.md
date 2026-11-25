@@ -1,5 +1,7 @@
 # Models and baselines — design discussion
 
+> **Protocol v3.0.0 (2026-11-25).** Core roles: Popularity and LightGCN unchanged; KG-only is personalized PageRank (C2); KG + GNN is the no-matrices design (C4), each with a no-facts control. Earlier KG-only and KG + GNN designs below stay on record. See [`protocol-v3-amendment-proposal.md`](protocol-v3-amendment-proposal.md) and [`configs/protocol-v3-plan.json`](../configs/protocol-v3-plan.json).
+
 No Amazon4U learned model or learned embeddings have been implemented/trained. This
 record distinguishes agreed interpretation from proposed implementation choices.
 The active [evaluation protocol](evaluation-protocol.md) is v2.0.0;

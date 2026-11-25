@@ -1,5 +1,7 @@
 # Pre-training evaluation protocol
 
+> **Protocol v3.0.0 (2026-11-25).** Current version is `amazon4u-protocol-v3.0.0`. Metrics, candidate and cold-start rules, seeds, leakage rules and feedback conditions are unchanged. Methods and the graph change; Musical_Instruments is validation-only and the final test is on Electronics if the agreed gate passes. See [`protocol-v3-amendment-proposal.md`](protocol-v3-amendment-proposal.md) and [`configs/protocol-v3-plan.json`](../configs/protocol-v3-plan.json).
+
 Status: **BASELINE_PROTOCOL_FROZEN — `amazon4u-protocol-v2.0.0`.**
 The user-approved [suite amendment](bpr-mf-removal-amendment.md) removes BPR-MF
 entirely; the preceding v1.0.0 snapshot and historical decisions are preserved.

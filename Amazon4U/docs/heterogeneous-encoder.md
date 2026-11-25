@@ -1,5 +1,7 @@
 # Heterogeneous KG + GNN — agreed encoder specification
 
+> **Protocol v3.0.0 (2026-11-25): earlier approach.** The core KG + GNN is now the no-matrices design (C4, D1; `scripts/graph_variants.py` `no_matrices`). The relation-matrix design below stays as the v2.2.0 method. Masking, initialization and the rest of the training rules still apply. See [`protocol-v3-amendment-proposal.md`](protocol-v3-amendment-proposal.md) and [`configs/protocol-v3-plan.json`](../configs/protocol-v3-plan.json).
+
 **Status:** user-approved mathematical architecture and initialization;
 implementation/profiling/tests pending. No model or embeddings have been trained.
 The baseline protocol is frozen as v1.0.0; execution and authorization remain

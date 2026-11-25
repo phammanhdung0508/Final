@@ -8,11 +8,17 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 V2_0_MANIFEST_SHA256 = "f1ce495923f58a15c1c6a0574b88e6b0d343ffad1594d66e7f752d39a50a6743"
 V2_1_MANIFEST_SHA256 = "c5d505e02451cc3153c58d2cfd9627c2804ca85a7821df2a1ac243af02a6e22e"
+V2_2_MANIFEST_SHA256 = "dd6b0b0ddc8022fbb0f6bc5cce79814c1b251e5e1f503a84403d503c4f404eb3"
 
 
 class ProtocolLifecycleTests(unittest.TestCase):
     def setUp(self):
         self.record = json.loads((ROOT / "configs/protocol-lifecycle.json").read_text())
+
+    def event(self, version):
+        [event] = [e for e in self.record["history"] if e.get("protocol_version") == version
+                   and e.get("prior_protocol_version")]
+        return event
 
     def test_version_and_state_are_separate(self):
         self.assertRegex(self.record["protocol_version"], r"^amazon4u-protocol-v\d+\.\d+\.\d+$")
@@ -112,11 +118,11 @@ class ProtocolLifecycleTests(unittest.TestCase):
         self.assertNotIn("BPR_MF", json.dumps(semantics))
 
     def test_v2_2_freezes_the_final_test_plan_and_preserves_v2_1(self):
-        self.assertEqual(self.record["protocol_version"], "amazon4u-protocol-v2.2.0")
-        self.assertEqual(self.record["baseline_manifest"], "configs/protocols/v2.2.0/baseline-manifest.json")
         prior_path = ROOT / "configs/protocols/v2.1.0/baseline-manifest.json"
         self.assertEqual(hashlib.sha256(prior_path.read_bytes()).hexdigest(), V2_1_MANIFEST_SHA256)
-        current = json.loads((ROOT / self.record["baseline_manifest"]).read_text())
+        v2_2 = ROOT / "configs/protocols/v2.2.0/baseline-manifest.json"
+        self.assertEqual(hashlib.sha256(v2_2.read_bytes()).hexdigest(), V2_2_MANIFEST_SHA256)
+        current = json.loads(v2_2.read_text())
         self.assertEqual(current["predecessor_manifest_sha256"], V2_1_MANIFEST_SHA256)
         self.assertFalse(current["heldout_model_results_exposed"])
         sources = {e["source_path"] for e in current["files"]}
@@ -127,11 +133,47 @@ class ProtocolLifecycleTests(unittest.TestCase):
                          [[c["left"].replace("Heterogeneous KG+GNN", "KG + GNN"), c["right"]] for c in
                           json.loads((ROOT / "configs/reproducibility.json").read_text())["bootstrap"]["predeclared_comparisons"]])
         self.assertEqual((plan["bootstrap"]["replicates"], plan["bootstrap"]["seed"]), (10000, 12345))
-        event = self.record["history"][-1]
-        self.assertEqual((event["prior_protocol_version"], event["protocol_version"]),
-                         ("amazon4u-protocol-v2.1.0", "amazon4u-protocol-v2.2.0"))
+        event = self.event("amazon4u-protocol-v2.2.0")
+        self.assertEqual(event["prior_protocol_version"], "amazon4u-protocol-v2.1.0")
         self.assertFalse(event["heldout_model_results_exposed"])
         self.assertFalse(event["profiling_or_training_authorized_by_event"])
+
+    def test_v3_freezes_the_approved_plan_and_preserves_v2_2(self):
+        self.assertEqual(self.record["protocol_version"], "amazon4u-protocol-v3.0.0")
+        self.assertEqual(self.record["baseline_manifest"], "configs/protocols/v3.0.0/baseline-manifest.json")
+        prior_path = ROOT / "configs/protocols/v2.2.0/baseline-manifest.json"
+        current = json.loads((ROOT / self.record["baseline_manifest"]).read_text())
+        self.assertEqual(current["predecessor_manifest_sha256"], V2_2_MANIFEST_SHA256)
+        self.assertTrue(current["heldout_model_results_exposed"])
+        self.assertIn("Electronics", current["heldout_model_results_note"])
+        sources = {e["source_path"] for e in current["files"]}
+        self.assertTrue({e["source_path"] for e in json.loads(prior_path.read_text())["files"]} <= sources)
+        self.assertTrue({"configs/protocol-v3-plan.json", "docs/protocol-v3-amendment-proposal.md"} <= sources)
+        event = self.event("amazon4u-protocol-v3.0.0")
+        self.assertEqual(event["prior_protocol_version"], "amazon4u-protocol-v2.2.0")
+        self.assertTrue(event["version_bump"].startswith("major"))
+        self.assertFalse(event["profiling_or_training_authorized_by_event"])
+        self.assertIs(self.record["history"][-1], event)
+
+    def test_v3_plan_records_the_agreed_decisions(self):
+        plan = json.loads((ROOT / "configs/protocol-v3-plan.json").read_text())
+        self.assertFalse(plan["authorizes_training_or_runs"])
+        self.assertEqual(plan["core_models"]["KG-only"]["method"], "personalized_pagerank")
+        self.assertEqual(plan["core_models"]["KG + GNN"]["method"], "no_matrices_heterogeneous_encoder")
+        self.assertEqual(set(plan["graph"]["fixes"]), {"O1", "O2", "O5"})
+        self.assertEqual(plan["model_options"]["order"], ["G2", "G3", "G4", "G5"])
+        self.assertEqual(plan["musical_instruments"]["splits"], ["validation"])
+        self.assertFalse(plan["musical_instruments"]["test_split_reused"])
+        self.assertEqual(plan["fresh_category_final_test"]["category"], "Electronics")
+        boot = plan["bootstrap"]
+        self.assertEqual((boot["replicates"], boot["seed"]), (10000, 12345))
+        contrasts = boot["musical_instruments_validation_contrasts"]
+        self.assertEqual(len({tuple(c) for c in contrasts}), len(contrasts))
+        self.assertEqual(boot["musical_instruments_interval_count"],
+                         len(contrasts) * len(boot["metrics"]) * len(boot["conditions"]))
+        suite = json.loads((ROOT / "configs/model-suite.json").read_text())
+        self.assertEqual(set(suite["v3_0_0"]["core_roles"]), set(suite["core_models"]))
+        self.assertEqual(suite["v3_0_0"]["plan"], "configs/protocol-v3-plan.json")
 
     def test_v2_1_amendment_preserves_the_v2_0_baseline(self):
         v2_1 = ROOT / "configs/protocols/v2.1.0/baseline-manifest.json"
@@ -151,9 +193,8 @@ class ProtocolLifecycleTests(unittest.TestCase):
         for entry in current["files"]:
             content = v2_1.parent.joinpath(entry["snapshot_path"]).read_bytes()
             self.assertEqual(hashlib.sha256(content).hexdigest(), entry["sha256"])
-        event = self.record["history"][-2]
-        self.assertEqual((event["prior_protocol_version"], event["protocol_version"]),
-                         ("amazon4u-protocol-v2.0.0", "amazon4u-protocol-v2.1.0"))
+        event = self.event("amazon4u-protocol-v2.1.0")
+        self.assertEqual(event["prior_protocol_version"], "amazon4u-protocol-v2.0.0")
         self.assertFalse(event["heldout_model_results_exposed"])
         self.assertFalse(event["profiling_or_training_authorized_by_event"])
 
