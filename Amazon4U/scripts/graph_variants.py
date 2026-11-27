@@ -53,11 +53,24 @@ KG_V2_C = GraphSchema('kg_v2_c', NODE_TYPES + ('Attribute', 'InstrumentFamily'),
     ('serves_family', 'Product', 'InstrumentFamily'),
     ('served_by', 'InstrumentFamily', 'Product'),
 ))
-SCHEMAS = {s.name: s for s in (KG_V1, NO_METADATA, KG_V2_C)}
+KG_V3 = GraphSchema('kg_v3', NODE_TYPES + ('Attribute', 'InstrumentFamily', 'Series'), _V1_RELATIONS + (
+    ('has_attribute', 'Product', 'Attribute'),
+    ('attribute_of', 'Attribute', 'Product'),
+    ('is_family', 'Product', 'InstrumentFamily'),
+    ('family_of', 'InstrumentFamily', 'Product'),
+    ('serves_family', 'Product', 'InstrumentFamily'),
+    ('served_by', 'InstrumentFamily', 'Product'),
+    ('in_series', 'Product', 'Series'),
+    ('series_contains', 'Series', 'Product'),
+    ('accessory_for', 'Product', 'Product'),
+    ('has_accessory', 'Product', 'Product'),
+))
+SCHEMAS = {s.name: s for s in (KG_V1, NO_METADATA, KG_V2_C, KG_V3)}
 
 PARAMETER_NAMES = {'User': 'user_embeddings', 'Product': 'product_embeddings',
                    'CategoryPath': 'category_embeddings', 'Brand': 'brand_embeddings',
-                   'Attribute': 'attribute_embeddings', 'InstrumentFamily': 'family_embeddings'}
+                   'Attribute': 'attribute_embeddings', 'InstrumentFamily': 'family_embeddings',
+                   'Series': 'series_embeddings'}
 
 
 @dataclass(frozen=True)
@@ -125,13 +138,18 @@ def _pairs(products, values, prefix):
 
 
 def build_variant_graph(schema, context, product_categories=None, product_brands=None, *,
-                        kg_v2_brands=None, attributes=None, roles=None, purchase_times=None):
+                        kg_v2_brands=None, attributes=None, roles=None, purchase_times=None,
+                        series=None, accessory_for=None, has_accessory=None):
     """The `VariantGraph` of `schema` for one condition's `TrainingContext`.
 
-    `KG_V1` takes the KG-v1 categories and brands, `NO_METADATA` takes neither, and
+    `KG_V1` takes the KG-v1 categories and brands, `NO_METADATA` takes neither,
     `KG_V2_C` takes KG-v1 categories, `kg_v2_brands` (`{product: display name}`),
     `attributes` (`{product: ['field=value', ...]}`) and `roles`
     (`{product: (is_families, serves_families)}`).
+    `KG_V3` additionally takes `series` (`{product: series_id}`), and the reciprocal
+    accessory edges `accessory_for` and `has_accessory` (sets of `(src, dst)` pairs).
+    They are treated as a reciprocal pair: `has_accessory` is the exact converse of
+    `accessory_for`, avoiding double-reversal or duplicate edge counting.
     """
     if schema is NO_METADATA:
         if product_categories is not None or product_brands is not None:
@@ -140,22 +158,40 @@ def build_variant_graph(schema, context, product_categories=None, product_brands
     if schema is KG_V1:
         return VariantGraph(schema, build_hetero_graph(context, product_categories, product_brands),
                             purchase_times=purchase_times)
-    if schema is not KG_V2_C:
+    if schema not in (KG_V2_C, KG_V3):
         raise ValueError(f'unknown schema {schema!r}')
     if product_brands is not None:
-        raise ValueError('KG_V2_C takes kg_v2_brands, not KG-v1 brands')
+        raise ValueError(f'{schema.name} takes kg_v2_brands, not KG-v1 brands')
     brands = {p: f'b:{b}' for p, b in kg_v2_brands.items()}
     for b in set(brands.values()):
         validate_brand_id(b)
     base = build_hetero_graph(context, product_categories, brands)
     warm = base.products
-    has_attr, attr_of = _pairs(warm, attributes, 'a:')
-    is_f, fam_of = _pairs(warm, {p: r[0] for p, r in roles.items()}, 'f:')
-    serves, served = _pairs(warm, {p: r[1] for p, r in roles.items()}, 'f:')
+    has_attr, attr_of = _pairs(warm, attributes or {}, 'a:')
+    is_f, fam_of = _pairs(warm, {p: r[0] for p, r in (roles or {}).items()}, 'f:')
+    serves, served = _pairs(warm, {p: r[1] for p, r in (roles or {}).items()}, 'f:')
     nodes = {'Attribute': sorted({a for _, a in has_attr}),
              'InstrumentFamily': sorted({f for _, f in is_f | serves})}
     edges = {'has_attribute': has_attr, 'attribute_of': attr_of, 'is_family': is_f,
              'family_of': fam_of, 'serves_family': serves, 'served_by': served}
+    if schema is KG_V3:
+        series_dict = {p: [s] if isinstance(s, str) else s for p, s in (series or {}).items()}
+        in_ser, ser_cnt = _pairs(warm, series_dict, 's:')
+        nodes['Series'] = sorted({s for _, s in in_ser})
+        edges['in_series'] = in_ser
+        edges['series_contains'] = ser_cnt
+
+        acc_fwd = {(a, g) for a, g in (accessory_for or set()) if a in warm and g in warm}
+        acc_bwd = {(g, a) for g, a in (has_accessory or set()) if g in warm and a in warm}
+        if accessory_for is not None and has_accessory is not None:
+            if acc_fwd != {(d, s) for s, d in acc_bwd}:
+                raise ValueError('accessory_for and has_accessory must be exact inverses')
+        elif accessory_for is not None:
+            acc_bwd = {(d, s) for s, d in acc_fwd}
+        elif has_accessory is not None:
+            acc_fwd = {(d, s) for s, d in acc_bwd}
+        edges['accessory_for'] = acc_fwd
+        edges['has_accessory'] = acc_bwd
     return VariantGraph(schema, base, nodes, edges, purchase_times)
 
 

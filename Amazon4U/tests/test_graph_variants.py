@@ -135,6 +135,27 @@ class KGV2CTests(unittest.TestCase):
             build_variant_graph(KG_V2_C, context, cats, brands)
 
 
+class KGV3AccessoryTests(unittest.TestCase):
+    def test_kg_v3_accessory_edges_are_paired_without_double_counting(self):
+        from scripts.graph_variants import KG_V3, build_variant_graph
+        context, cats, _, _ = synthetic(5)
+        warm = list(context.sorted_warm_items)
+        accessory_for = {(warm[0], warm[1]), (warm[2], warm[1])}
+        has_accessory = {(warm[1], warm[0]), (warm[1], warm[2])}
+        brands, attributes, roles = kg_v2_inputs(warm)
+        series = {warm[0]: 's:series1', warm[1]: 's:series1'}
+        graph = build_variant_graph(
+            KG_V3, context, cats, kg_v2_brands=brands, attributes=attributes,
+            roles=roles, series=series, accessory_for=accessory_for, has_accessory=has_accessory
+        )
+        self.assertIn('accessory_for', graph.edges)
+        self.assertIn('has_accessory', graph.edges)
+        self.assertEqual(graph.edges['has_accessory'], {(dst, src) for src, dst in graph.edges['accessory_for']})
+        self.assertEqual(len(graph.edges['accessory_for']), 2)
+        self.assertEqual(len(graph.edges['has_accessory']), 2)
+        self.assertEqual(set(graph.edges.keys()), set(KG_V3.relation_types.keys()))
+
+
 if __name__ == '__main__':
     unittest.main()
 
