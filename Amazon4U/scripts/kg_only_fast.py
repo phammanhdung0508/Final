@@ -34,6 +34,7 @@ import math
 
 import torch
 
+from scripts.popularity import evaluate_popularity  # noqa: F401  (old scripts import it from here)
 from scripts.recommendation_core import KGOnlyScorer
 from scripts.vectorized_evaluation import evaluate_scores
 
@@ -196,9 +197,3 @@ def evaluate_kg_only(fast, mixture, targets, *, chunk_users=256, validation_hist
                            chunk_users=chunk_users, validation_history=validation_history)
 
 
-def evaluate_popularity(context, targets, *, chunk_users=256, validation_history=None):
-    items = context.sorted_warm_items
-    popularity = torch.tensor([float(context.popularity.get(p, 0)) for p in items], dtype=DTYPE)
-    return evaluate_scores(context, items, lambda users: popularity.expand(len(users), -1), targets,
-                           route_of=lambda u: ('non_personalized', None), chunk_users=chunk_users,
-                           validation_history=validation_history)
