@@ -2,6 +2,17 @@
 
 > **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
 
+## Protocol v3.2.0 (2026-11-27)
+
+The user approved retiring the v2 methods ("please do so"). `configs/protocol-lifecycle.json`
+now names `amazon4u-protocol-v3.2.0`, frozen in `configs/protocols/v3.2.0/` with v3.1.0 as
+predecessor. It is a **minor** bump: the old KG-only and the v2.2.0 New KG + GNN are retired,
+their two planned contrasts are removed, and new runs may not import the v2 scripts.
+Popularity and LightGCN are unchanged. Amendment:
+[`retire-v2-amendment.md`](retire-v2-amendment.md); machine-readable:
+`configs/retire-v2-amendment.json`. The freeze authorizes no training, Kaggle run or
+test-split use.
+
 ## Protocol v3.1.0 (2026-11-27)
 
 The user approved the coverage amendment ("Coverage too I approve the amendment.").

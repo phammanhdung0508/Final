@@ -14,7 +14,7 @@ import argparse
 import json
 from pathlib import Path
 
-from scripts.kg_only_fast import evaluate_popularity
+from scripts.popularity import evaluate_popularity
 from scripts.kg_ppr_validation import setting_name, write_new
 from scripts.profiling_data import CONDITIONS, ProfilingData
 from scripts.rq_behaviour import behaviour, product_types, summarize

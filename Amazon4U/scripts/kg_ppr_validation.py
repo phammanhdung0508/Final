@@ -41,7 +41,7 @@ from scripts.bootstrap import paired_bootstrap
 from scripts.graph_variants import KG_V3, build_variant_graph
 from scripts.kg_ppr import LINK_TYPES, step_count, variant_walk
 from scripts.kg_v3_graph import MANIFEST, load_graph_inputs
-from scripts.kg_only_fast import evaluate_popularity
+from scripts.popularity import evaluate_popularity
 from scripts.profiling_data import CONDITIONS, ProfilingData
 from scripts.recommendation_evaluation import Evaluator
 from scripts.vectorized_evaluation import evaluate_scores

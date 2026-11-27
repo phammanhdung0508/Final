@@ -241,7 +241,7 @@ class EndToEnd(unittest.TestCase):
         import pyarrow.parquet as pq
         from test_profiling_data import TRAIN, VALID, _csv, _kg_root
 
-        from scripts.kg_only_fast import evaluate_popularity
+        from scripts.popularity import evaluate_popularity
         from scripts.profiling_data import CONDITIONS, MANIFEST_NAME, ProfilingData, _sha256, stage_dataset
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -323,6 +323,21 @@ class EndToEnd(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'rating_ge_4: Popularity'):
             kg_ppr_validation.main(args + ['--out', str(self.tmp / 'stopped')])
         self.assertFalse((self.tmp / 'stopped/parts').exists())
+
+
+
+class RetiredV2(unittest.TestCase):
+    def test_v3_runners_load_no_retired_v2_module(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        record = json.loads((root / 'configs/retire-v2-amendment.json').read_text())
+        for entry in record['v3_entry_modules']:
+            code = f'import json, sys, {entry}; print(json.dumps(sorted(sys.modules)))'
+            out = subprocess.run([sys.executable, '-c', code], cwd=root, capture_output=True, text=True, check=True)
+            loaded = set(json.loads(out.stdout))
+            self.assertEqual(sorted(loaded & set(record['retired_modules'])), [], entry)
 
 
 if __name__ == '__main__':
