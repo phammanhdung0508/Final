@@ -20,17 +20,23 @@ Keep this section short and edit it in place. Record phase results in
 `data/reports/*/review.json`, not here. Earlier status and phase history is in
 `docs/agents-history.md` and grants no current authority.
 
-- Protocol `amazon4u-protocol-v3.0.0` (frozen 2026-11-25, major: new KG-only and
-  KG + GNN core methods and a fixed graph; `docs/protocol-v3-amendment-proposal.md`,
-  `configs/protocol-v3-plan.json`). v2.2.0 and its Musical_Instruments final test stay
-  on record; that test split is not reused. v3.0.0 runs on Musical_Instruments
-  validation first; Electronics is tested only if the agreed gate passes. Lifecycle state
-  `IMPLEMENTATION_REGRESSION_VERIFICATION`. A state or version change, graph build,
-  audit or accepted milestone is not permission to train. See
-  `docs/protocol-lifecycle.md` and `configs/protocol-lifecycle.json`.
+- Protocol `amazon4u-protocol-v3.1.0` (frozen 2026-11-27, minor: adds CatalogCoverage@5
+  and @20 as report-only metrics, `docs/coverage-amendment.md`). It builds on v3.0.0
+  (frozen 2026-11-25, major: new KG-only and KG + GNN core methods and a fixed graph;
+  `docs/protocol-v3-amendment-proposal.md`, `configs/protocol-v3-plan.json`). v2.2.0 and
+  its Musical_Instruments final test stay on record; that test split is not reused. v3.x
+  runs on Musical_Instruments validation first; Electronics is tested only if the agreed
+  gate passes. Lifecycle state `IMPLEMENTATION_REGRESSION_VERIFICATION`. A state or
+  version change, graph build, audit or accepted milestone is not permission to train.
+  See `docs/protocol-lifecycle.md` and `configs/protocol-lifecycle.json`.
+- v3 plan progress: the round 8 graph is built and SHACL-checked
+  (`docs/kg-v3-graph-build.md`). Step 3, the new KG-only, is done (`docs/kg-only-ppr.md`):
+  series and accessory links are dropped, and the KG-only of record scores validation
+  NDCG@10 0.0326 (all ratings) and 0.0330 (ratings 4 or more). Step 4, KG + GNN training,
+  is not approved.
 - Accepted in main, `task_only`: evaluator and I1 reference components, LightGCN and
   heterogeneous encoder references, differentiable CPU models, D1, D2, D3, H-REF and
-  O-OFFLINE. The main suite has 515 tests. Full 5-core `last_out` splits and Parquet
+  O-OFFLINE. The main suite has 955 tests. Full 5-core `last_out` splits and Parquet
   metadata are downloaded and the all-rating training KGs are built and validated.
 - GPU-READY accepted by the user on 2026-10-25 (`docs/gpu-ready-traceability.md`).
   Musical_Instruments profiling run 1 completed; its report was accepted on 2026-10-25
