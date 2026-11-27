@@ -20,8 +20,12 @@ Keep this section short and edit it in place. Record phase results in
 `data/reports/*/review.json`, not here. Earlier status and phase history is in
 `docs/agents-history.md` and grants no current authority.
 
-- Protocol `amazon4u-protocol-v3.1.0` (frozen 2026-11-27, minor: adds CatalogCoverage@5
-  and @20 as report-only metrics, `docs/coverage-amendment.md`). It builds on v3.0.0
+- Protocol `amazon4u-protocol-v3.2.0` (frozen 2026-11-27, minor: retires the old KG-only
+  and the v2.2.0 KG + GNN, `docs/retire-v2-amendment.md`). New runs never compare against
+  them, rerun them or load the v2 scripts listed in `configs/retire-v2-amendment.json`
+  (enforced by `tests/test_kg_ppr.py` `RetiredV2`). v3.1.0 (2026-11-27, minor) added
+  CatalogCoverage@5 and @20 as report-only metrics (`docs/coverage-amendment.md`). Both
+  build on v3.0.0
   (frozen 2026-11-25, major: new KG-only and KG + GNN core methods and a fixed graph;
   `docs/protocol-v3-amendment-proposal.md`, `configs/protocol-v3-plan.json`). v2.2.0 and
   its Musical_Instruments final test stay on record; that test split is not reused. v3.x
@@ -36,7 +40,7 @@ Keep this section short and edit it in place. Record phase results in
   is not approved.
 - Accepted in main, `task_only`: evaluator and I1 reference components, LightGCN and
   heterogeneous encoder references, differentiable CPU models, D1, D2, D3, H-REF and
-  O-OFFLINE. The main suite has 955 tests. Full 5-core `last_out` splits and Parquet
+  O-OFFLINE. The main suite has 957 tests. Full 5-core `last_out` splits and Parquet
   metadata are downloaded and the all-rating training KGs are built and validated.
 - GPU-READY accepted by the user on 2026-10-25 (`docs/gpu-ready-traceability.md`).
   Musical_Instruments profiling run 1 completed; its report was accepted on 2026-10-25
