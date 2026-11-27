@@ -315,5 +315,34 @@ class OwnerLift(unittest.TestCase):
         self.assertEqual(stats['linked_rate'], 0.5)
 
 
+class LoadGraphInputs(unittest.TestCase):
+    def test_graph_table_becomes_variant_graph_inputs(self):
+        import hashlib
+
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        rows = [('a', 'category', 'c:["M"]'), ('a', 'brand', 'Shure'), ('a', 'attribute', 'color=black'),
+                ('a', 'is_family', 'guitar'), ('b', 'serves_family', 'guitar'), ('a', 'series', 'shure:sm / M'),
+                ('b', 'accessory_for', 'a'), ('a', 'has_accessory', 'b')]
+        with tempfile.TemporaryDirectory() as root:
+            table = Path(root) / kg_v3_graph.TABLE
+            pq.write_table(pa.table({k: [r[i] for r in rows] for i, k in enumerate(('subject', 'relation', 'value'))}),
+                           table)
+            manifest = Path(root) / kg_v3_graph.MANIFEST
+            manifest.write_text(json.dumps({'table_sha256': hashlib.sha256(table.read_bytes()).hexdigest()}))
+            inputs, _ = kg_v3_graph.load_graph_inputs(root)
+            manifest.write_text(json.dumps({'table_sha256': '0' * 64}))
+            with self.assertRaises(SystemExit):
+                kg_v3_graph.load_graph_inputs(root)
+        self.assertEqual(inputs['product_categories'], {'a': ['c:["M"]']})
+        self.assertEqual(inputs['kg_v2_brands'], {'a': 'Shure'})
+        self.assertEqual(inputs['attributes'], {'a': ['color=black']})
+        self.assertEqual(inputs['roles'], {'a': (('guitar',), ()), 'b': ((), ('guitar',))})
+        self.assertEqual(inputs['series'], {'a': 'shure:sm / M'})
+        self.assertEqual(inputs['accessory_for'], {('b', 'a')})
+        self.assertEqual(inputs['has_accessory'], {('a', 'b')})
+
+
 if __name__ == '__main__':
     unittest.main()
