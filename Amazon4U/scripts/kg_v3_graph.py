@@ -704,6 +704,36 @@ def _by_subject(rows, relations):
     return dict(out)
 
 
+def load_graph_inputs(graph_dir):
+    """`graph_variants.build_variant_graph` keyword inputs from a built table, checked against its manifest."""
+    import pyarrow.parquet as pq
+    graph_dir = Path(graph_dir)
+    manifest = json.loads((graph_dir / MANIFEST).read_text())
+    if hashlib.sha256((graph_dir / TABLE).read_bytes()).hexdigest() != manifest['table_sha256']:
+        raise SystemExit('graph table differs from its manifest')
+    out = {'product_categories': defaultdict(list), 'kg_v2_brands': {}, 'attributes': defaultdict(list),
+           'roles': defaultdict(lambda: ([], [])), 'series': {}, 'accessory_for': set(), 'has_accessory': set()}
+    for r in pq.read_table(graph_dir / TABLE).to_pylist():
+        s, rel, v = r['subject'], r['relation'], r['value']
+        if rel == 'category':
+            out['product_categories'][s].append(v)
+        elif rel == 'brand':
+            out['kg_v2_brands'][s] = v
+        elif rel == 'attribute':
+            out['attributes'][s].append(v)
+        elif rel in ('is_family', 'serves_family'):
+            out['roles'][s][rel == 'serves_family'].append(v)
+        elif rel == 'series':
+            out['series'][s] = v
+        elif rel in ('accessory_for', 'has_accessory'):
+            out[rel].add((s, v))
+        else:
+            raise SystemExit(f'unknown relation {rel!r} in the graph table')
+    out = {k: dict(v) if isinstance(v, defaultdict) else v for k, v in out.items()}
+    out['roles'] = {p: (tuple(i), tuple(s)) for p, (i, s) in out['roles'].items()}
+    return out, manifest
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for flag in ('--data', '--manifest-sha256', '--meta', '--facts', '--out', '--report'):

@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 V2_0_MANIFEST_SHA256 = "f1ce495923f58a15c1c6a0574b88e6b0d343ffad1594d66e7f752d39a50a6743"
 V2_1_MANIFEST_SHA256 = "c5d505e02451cc3153c58d2cfd9627c2804ca85a7821df2a1ac243af02a6e22e"
 V2_2_MANIFEST_SHA256 = "dd6b0b0ddc8022fbb0f6bc5cce79814c1b251e5e1f503a84403d503c4f404eb3"
+V3_0_MANIFEST_SHA256 = "b6a819a763eee377356b7fd660e02beb3d429f252e3661b59a923c39576e735c"
 
 
 class ProtocolLifecycleTests(unittest.TestCase):
@@ -139,10 +140,10 @@ class ProtocolLifecycleTests(unittest.TestCase):
         self.assertFalse(event["profiling_or_training_authorized_by_event"])
 
     def test_v3_freezes_the_approved_plan_and_preserves_v2_2(self):
-        self.assertEqual(self.record["protocol_version"], "amazon4u-protocol-v3.0.0")
-        self.assertEqual(self.record["baseline_manifest"], "configs/protocols/v3.0.0/baseline-manifest.json")
+        v3_0 = ROOT / "configs/protocols/v3.0.0/baseline-manifest.json"
+        self.assertEqual(hashlib.sha256(v3_0.read_bytes()).hexdigest(), V3_0_MANIFEST_SHA256)
         prior_path = ROOT / "configs/protocols/v2.2.0/baseline-manifest.json"
-        current = json.loads((ROOT / self.record["baseline_manifest"]).read_text())
+        current = json.loads(v3_0.read_text())
         self.assertEqual(current["predecessor_manifest_sha256"], V2_2_MANIFEST_SHA256)
         self.assertTrue(current["heldout_model_results_exposed"])
         self.assertIn("Electronics", current["heldout_model_results_note"])
@@ -152,6 +153,27 @@ class ProtocolLifecycleTests(unittest.TestCase):
         event = self.event("amazon4u-protocol-v3.0.0")
         self.assertEqual(event["prior_protocol_version"], "amazon4u-protocol-v2.2.0")
         self.assertTrue(event["version_bump"].startswith("major"))
+        self.assertFalse(event["profiling_or_training_authorized_by_event"])
+
+    def test_v3_1_adds_the_coverage_amendment_and_preserves_v3_0(self):
+        self.assertEqual(self.record["protocol_version"], "amazon4u-protocol-v3.1.0")
+        self.assertEqual(self.record["baseline_manifest"], "configs/protocols/v3.1.0/baseline-manifest.json")
+        current = json.loads((ROOT / self.record["baseline_manifest"]).read_text())
+        self.assertEqual(current["predecessor_manifest_sha256"], V3_0_MANIFEST_SHA256)
+        self.assertTrue(current["heldout_model_results_exposed"])
+        prior = {e["source_path"]: e["sha256"] for e in json.loads(
+            (ROOT / "configs/protocols/v3.0.0/baseline-manifest.json").read_text())["files"]}
+        files = {e["source_path"]: e["sha256"] for e in current["files"]}
+        self.assertEqual({k: files[k] for k in prior}, prior)
+        self.assertEqual(set(files) - set(prior), {"docs/coverage-amendment.md", "configs/coverage-amendment.json"})
+        amendment = json.loads((ROOT / "configs/coverage-amendment.json").read_text())
+        self.assertEqual(amendment["adds_reported_metrics"], ["CatalogCoverage@5", "CatalogCoverage@20"])
+        self.assertFalse(amendment["used_for_selection"])
+        metrics = json.loads((ROOT / "configs/evaluation-metrics.json").read_text())
+        self.assertEqual(metrics["secondary_metrics"], ["HitRate@10", "CatalogCoverage@10"])
+        event = self.event("amazon4u-protocol-v3.1.0")
+        self.assertEqual(event["prior_protocol_version"], "amazon4u-protocol-v3.0.0")
+        self.assertTrue(event["version_bump"].startswith("minor"))
         self.assertFalse(event["profiling_or_training_authorized_by_event"])
         self.assertIs(self.record["history"][-1], event)
 

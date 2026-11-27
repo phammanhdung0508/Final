@@ -2,6 +2,17 @@
 
 > **Document status: current** (labelled 2026-10-30). Still in use. See the [docs index](README.md).
 
+## Protocol v3.1.0 (2026-11-27)
+
+The user approved the coverage amendment ("Coverage too I approve the amendment.").
+`configs/protocol-lifecycle.json` now names `amazon4u-protocol-v3.1.0`, frozen in
+`configs/protocols/v3.1.0/` with v3.0.0 as predecessor. It is a **minor** bump: it adds
+CatalogCoverage@5 and @20 as supplementary, report-only metrics, computed from recorded
+top-K lists. The frozen metrics file and the evaluator are unchanged, and no choice uses the
+new metrics. Amendment: [`coverage-amendment.md`](coverage-amendment.md); machine-readable:
+`configs/coverage-amendment.json`. The v3.0.0 step 3 validation results were seen before it.
+The freeze authorizes no training, Kaggle run or test-split use.
+
 ## Protocol v3.0.0 (2026-11-25)
 
 The user approved the v3.0.0 plan ("About six drafts, yes, approved"; "You may start step 1

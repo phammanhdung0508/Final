@@ -23,6 +23,7 @@ from pathlib import Path
 
 import torch
 
+from scripts import bootstrap
 from scripts.baseline_validation import _spot_check, _summary, select
 from scripts.kg_only_fast import KG_V2_GRID, FastKGOnly, ReferenceKGv2, evaluate_kg_only, evaluate_popularity, \
     reference_scorer
@@ -39,20 +40,8 @@ def per_user_ndcg(report):
 
 
 def paired_bootstrap(a, c, *, resamples=RESAMPLES, seed=BOOTSTRAP_SEED):
-    """Mean per-user NDCG@10 difference, `a` minus `c`, with a 95% percentile interval."""
-    if a.keys() != c.keys():
-        raise ValueError('attempt and control must rank the same eligible users')
-    users = sorted(a)
-    diff = torch.tensor([a[u] - c[u] for u in users], dtype=torch.float64)
-    generator = torch.Generator().manual_seed(seed)
-    means = []
-    for start in range(0, resamples, 50):
-        idx = torch.randint(len(users), (min(50, resamples - start), len(users)), generator=generator)
-        means.append(diff[idx].mean(dim=1))
-    means = torch.cat(means).sort().values
-    return {'mean_difference': float(diff.mean()), 'ci95': [float(means[int(0.025 * resamples)]),
-                                                             float(means[int(0.975 * resamples) - 1])],
-            'users': len(users), 'resamples': resamples, 'seed': seed}
+    """`bootstrap.paired_bootstrap` with this plan's defaults (1,000 resamples, seed 12345)."""
+    return bootstrap.paired_bootstrap(a, c, resamples=resamples, seed=seed)
 
 
 def _spot_check_v2(context, report, reference, spot_every):

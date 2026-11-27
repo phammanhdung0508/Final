@@ -1,0 +1,177 @@
+{
+  "manifest_schema_version": "baseline-manifest-v1",
+  "protocol_version": "amazon4u-protocol-v3.1.0",
+  "lifecycle_at_freeze": "IMPLEMENTATION_REGRESSION_VERIFICATION",
+  "execution_revision": null,
+  "source_git_revision": "deb9b596bd806cfa8d91f169418026756fa158d8",
+  "source_state": "worktree_snapshot_of_user_approved_amendment",
+  "profiling_authorized_by_freeze": false,
+  "training_authorized_by_freeze": false,
+  "deployment_decision": "NOT_AUTHORIZED",
+  "heldout_model_results_exposed": true,
+  "prior_split_metadata_audits_already_performed": true,
+  "hash_algorithm": "SHA-256",
+  "predecessor_manifest": "configs/protocols/v3.0.0/baseline-manifest.json",
+  "predecessor_manifest_sha256": "b6a819a763eee377356b7fd660e02beb3d429f252e3661b59a923c39576e735c",
+  "amendment_document": "docs/coverage-amendment.md",
+  "approval": "user_approved_coverage_amendment_2026-11-27",
+  "files": [
+    {
+      "source_path": "configs/dataset-scope.json",
+      "snapshot_path": "snapshot/configs/dataset-scope.json",
+      "bytes": 1049,
+      "sha256": "0180eaba9c4431cd8a5765b873e49dfe1f4169eb7c0a95698cc3a021cf387e01"
+    },
+    {
+      "source_path": "configs/evaluation-metrics.json",
+      "snapshot_path": "snapshot/configs/evaluation-metrics.json",
+      "bytes": 1333,
+      "sha256": "1a490fd7cb5b406e6ec204bcd8e79d0d3413aaf466e6e9727cd9bd59bd2db188"
+    },
+    {
+      "source_path": "configs/model-suite.json",
+      "snapshot_path": "snapshot/configs/model-suite.json",
+      "bytes": 7105,
+      "sha256": "789ab8fd55155077163319bcb8cd0b141614448272624cad06e4b5b377fbc554"
+    },
+    {
+      "source_path": "configs/training-semantics.json",
+      "snapshot_path": "snapshot/configs/training-semantics.json",
+      "bytes": 8243,
+      "sha256": "13cbc1694a6b5333e98971be8869fce315e32ac780a3f6078e6f7980ea21ba75"
+    },
+    {
+      "source_path": "configs/reproducibility.json",
+      "snapshot_path": "snapshot/configs/reproducibility.json",
+      "bytes": 5100,
+      "sha256": "638bdef0f2bda6e806ad6d36817a6138819d1aa9d14c42c58cb9039b480c2533"
+    },
+    {
+      "source_path": "configs/kg-v1.json",
+      "snapshot_path": "snapshot/configs/kg-v1.json",
+      "bytes": 1380,
+      "sha256": "6f3317ce4873c8c26771a2dc6e5959691bab7a9cc25ac71d20ad6db11baf593e"
+    },
+    {
+      "source_path": "docs/evaluation-protocol.md",
+      "snapshot_path": "snapshot/docs/evaluation-protocol.md",
+      "bytes": 21541,
+      "sha256": "2f09eec509893f4d72895263ec8f7e7423560915241a6040bedd1650cf0ce164"
+    },
+    {
+      "source_path": "docs/training-semantics.md",
+      "snapshot_path": "snapshot/docs/training-semantics.md",
+      "bytes": 18146,
+      "sha256": "0702685cdeea8e69328ece5795d52c3432ff840095d949a1d1c418229a38da29"
+    },
+    {
+      "source_path": "docs/candidates-and-cold-start.md",
+      "snapshot_path": "snapshot/docs/candidates-and-cold-start.md",
+      "bytes": 8820,
+      "sha256": "543bf043358e25921790038c1ca453d56d0edd71b27ec38b94c5f3399e6c179d"
+    },
+    {
+      "source_path": "docs/models-and-baselines.md",
+      "snapshot_path": "snapshot/docs/models-and-baselines.md",
+      "bytes": 10048,
+      "sha256": "75bb07ef68a5f5c43ac5227b29233f2958d3b3e4fa0dc4c22d3177ee5281c00c"
+    },
+    {
+      "source_path": "docs/kg-only-scoring.md",
+      "snapshot_path": "snapshot/docs/kg-only-scoring.md",
+      "bytes": 7419,
+      "sha256": "14e1fa4975efc8d0517bc4e93392a95095ad09c2078d64294c8b563bab2cda06"
+    },
+    {
+      "source_path": "docs/heterogeneous-encoder.md",
+      "snapshot_path": "snapshot/docs/heterogeneous-encoder.md",
+      "bytes": 7349,
+      "sha256": "b3efefc1c9f993b4c6102a33595408040c4410a2e4952e1460f474b3ca5fa598"
+    },
+    {
+      "source_path": "docs/lightgcn-protocol.md",
+      "snapshot_path": "snapshot/docs/lightgcn-protocol.md",
+      "bytes": 4595,
+      "sha256": "88006a083b2afea8e2730fddd0886fa48e13f9e14d9bf9903fab793ae6e06f09"
+    },
+    {
+      "source_path": "docs/reproducibility-and-uncertainty.md",
+      "snapshot_path": "snapshot/docs/reproducibility-and-uncertainty.md",
+      "bytes": 10805,
+      "sha256": "11c0b6eeecf746b62e5189be9cba676d15efd4e4f04cdf3b4e1affa88722001f"
+    },
+    {
+      "source_path": "docs/kg-schema.md",
+      "snapshot_path": "snapshot/docs/kg-schema.md",
+      "bytes": 6137,
+      "sha256": "1105150b3e82ea977d0255cd58b59890be441936effc481ba43653ed1013038c"
+    },
+    {
+      "source_path": "docs/kg-input-audit.md",
+      "snapshot_path": "snapshot/docs/kg-input-audit.md",
+      "bytes": 4474,
+      "sha256": "e9def51297aad6f4781ba6be1c21993b6409e08dd6bbe82ffe8428dc82190c1b"
+    },
+    {
+      "source_path": "docs/learning-rate-tuning-amendment.md",
+      "snapshot_path": "snapshot/docs/learning-rate-tuning-amendment.md",
+      "bytes": 5096,
+      "sha256": "457af405d9f253238f3bc0e0a11e3f58a2e921aa14af1b585d3d170d6c329dba"
+    },
+    {
+      "source_path": "docs/final-test-plan.md",
+      "snapshot_path": "snapshot/docs/final-test-plan.md",
+      "bytes": 3801,
+      "sha256": "d961c1fcc2b7406a3cc2d75771aaccdda3e24d08645b906451e30e00a2bc0517"
+    },
+    {
+      "source_path": "configs/final-test-plan.json",
+      "snapshot_path": "snapshot/configs/final-test-plan.json",
+      "bytes": 5025,
+      "sha256": "45f99b65528ae82723dc24b382419974c6f5318dde3dc1000edae39745af4072"
+    },
+    {
+      "source_path": "docs/research-questions.md",
+      "snapshot_path": "snapshot/docs/research-questions.md",
+      "bytes": 11648,
+      "sha256": "68feabdd9e7db53d8dc81c75d620a551c5474bec0a55e58c98a54b9be806187c"
+    },
+    {
+      "source_path": "configs/research-training-amendment.json",
+      "snapshot_path": "snapshot/configs/research-training-amendment.json",
+      "bytes": 1978,
+      "sha256": "ba81500f0220e64f6483b8baa8af8c2f08f193b02f90c2c3ab25792e38c472cd"
+    },
+    {
+      "source_path": "configs/nomatrix-training-amendment.json",
+      "snapshot_path": "snapshot/configs/nomatrix-training-amendment.json",
+      "bytes": 2591,
+      "sha256": "b4430a6cf138c68bc58162e2b2e563ce1e085e642f3d57dbea13f57050b09c7d"
+    },
+    {
+      "source_path": "configs/protocol-v3-plan.json",
+      "snapshot_path": "snapshot/configs/protocol-v3-plan.json",
+      "bytes": 5412,
+      "sha256": "5dd353c1b0f5beaa93abf5ecfc1f9abd23724aa5b63e84c1d8e25ae03a5e75e5"
+    },
+    {
+      "source_path": "docs/protocol-v3-amendment-proposal.md",
+      "snapshot_path": "snapshot/docs/protocol-v3-amendment-proposal.md",
+      "bytes": 37498,
+      "sha256": "1ad1f49186205004a940138b7b15d1f86893033266fe591f51c5f543f602f294"
+    },
+    {
+      "source_path": "docs/coverage-amendment.md",
+      "snapshot_path": "snapshot/docs/coverage-amendment.md",
+      "bytes": 2030,
+      "sha256": "edb24caba32a1b2c395fc9551fe52c0a29ace6f3890d0e1f9e9702fe444dd6de"
+    },
+    {
+      "source_path": "configs/coverage-amendment.json",
+      "snapshot_path": "snapshot/configs/coverage-amendment.json",
+      "bytes": 1035,
+      "sha256": "f0f58cf48adb36faa6d48e91e31a13a3637768bce2d450f41535ef17f4058469"
+    }
+  ],
+  "heldout_model_results_note": "Musical_Instruments test seen once under v2.2.0; v3.x does not reuse that test split"
+}
