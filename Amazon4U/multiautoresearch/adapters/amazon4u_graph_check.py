@@ -54,7 +54,7 @@ from multiautoresearch.adapters.amazon4u_profile import KAGGLE_METADATA_NAME, SC
     _SHA, _SLUG, bundle_sources, launch as profile_launch, load_bundle
 from multiautoresearch.adapters.amazon4u_training import BOOKING_SECONDS, DEADLINE_MARGIN_SECONDS, \
     SESSION_OVERHEAD_SECONDS, training_ledger
-from scripts import graph_check_run, graph_facts
+from scripts import graph_check_run
 from scripts.checkpoint_real_data import HETERO
 from scripts.gpu_ready_parity import bundle_digest
 from scripts.gpu_runtime import EXPECTED_DETERMINISM
@@ -69,6 +69,8 @@ RUNS = {3: ('no_metadata', 'all_ratings'), 4: ('no_metadata', 'rating_ge_4'),
         5: ('kg_v2_c', 'all_ratings'), 6: ('kg_v2_c', 'rating_ge_4')}
 REPLACED = {1: 5, 2: 6}
 FACTS_DATASET = f'{OWNER}/amazon4u-mi-graph-facts'
+# The v2 facts and the v3 graph table share this manifest name (graph_facts, kg_v3_graph).
+FACTS_MANIFEST_NAME = 'graph-facts-manifest.json'
 LEARNING_RATE, SEED = 0.001, 42
 BOOKING = BOOKING_SECONDS[HETERO]
 CAP_GPU_SECONDS = len(RUNS) * BOOKING
@@ -172,6 +174,7 @@ def _packed(files):
 
 def build_facts_upload_dir(facts_dir, facts_sha256, out_dir):
     """Copy the verified graph facts and add Kaggle's dataset-metadata.json (private)."""
+    from scripts import graph_facts
     graph_facts.load(facts_dir, facts_sha256)
     out_dir = Path(out_dir)
     out_dir.mkdir(mode=0o700)
@@ -204,13 +207,22 @@ def _check_refs(dataset_ref, *shas):
         raise Amazon4UError(f'dataset must be {OWNER}/<slug>')
 
 
+def _check_v2_facts(facts_dir, facts_sha256):
+    from scripts import graph_facts
+    graph_facts.load(facts_dir, facts_sha256)
+
+
 def write_bundle(run, spec, dataset_ref, facts_dir, facts_sha256, out_dir, *, purpose, slug_prefix, kernel_template,
-                 plan_sha256, max_runs, cap_gpu_seconds, saves_model=False, booking=BOOKING, root=ROOT):
-    """Write the kernel, Kaggle metadata and bundle manifest for one planned KG + GNN variant run."""
+                 plan_sha256, max_runs, cap_gpu_seconds, saves_model=False, booking=BOOKING, root=ROOT,
+                 facts_dataset=FACTS_DATASET, check_facts=_check_v2_facts):
+    """Write the kernel, Kaggle metadata and bundle manifest for one planned KG + GNN variant run.
+
+    A spec with a `graph_facts_manifest_sha256` mounts `facts_dataset`, after `check_facts` verifies
+    the local copy."""
     manifest_sha256 = spec['dataset_manifest_sha256']
-    with_facts = spec['graph'] == 'kg_v2_c'
+    with_facts = spec['graph_facts_manifest_sha256'] is not None
     if with_facts:
-        graph_facts.load(facts_dir, facts_sha256)
+        check_facts(facts_dir, facts_sha256)
     sources = bundle_sources(root)
     with tempfile.TemporaryDirectory() as tmp:
         for rel, data in sources.items():
@@ -231,19 +243,19 @@ def write_bundle(run, spec, dataset_ref, facts_dir, facts_sha256, out_dir, *, pu
     kernel = kernel_template.format(run=run, sources=json.dumps(_packed(sources), sort_keys=True),
                            manifest_sha=manifest_sha256, facts_sha=facts_sha256 if with_facts else '',
                            runner_timeout=booking - DEADLINE_MARGIN_SECONDS // 2, manifest_name=MANIFEST_NAME,
-                           facts_manifest_name=graph_facts.MANIFEST, result=RESULT_NAME,
+                           facts_manifest_name=FACTS_MANIFEST_NAME, result=RESULT_NAME,
                            run_args=json.dumps(run_args)).encode()
     metadata = _canonical({
         'id': f'{OWNER}/{slug}', 'title': slug, 'code_file': 'kernel.py', 'language': 'python',
         'kernel_type': 'script', 'is_private': True, 'enable_gpu': True, 'enable_tpu': False,
-        'enable_internet': False, 'dataset_sources': [dataset_ref, *([FACTS_DATASET] if with_facts else [])],
+        'enable_internet': False, 'dataset_sources': [dataset_ref, *([facts_dataset] if with_facts else [])],
         'competition_sources': [],
         'kernel_sources': [], 'model_sources': [],
     })
     manifest = {
         'schema_version': SCHEMA_BUNDLE, 'purpose': purpose, 'run': run,
         'kernel_ref': f'{OWNER}/{slug}', 'dataset_ref': dataset_ref, 'dataset_manifest_sha256': manifest_sha256,
-        'extra_dataset_refs': [FACTS_DATASET] if with_facts else [],
+        'extra_dataset_refs': [facts_dataset] if with_facts else [],
         'graph_facts_manifest_sha256': facts_sha256, 'accelerator': ACCELERATOR, 'timeout_seconds': booking,
         'max_runs': max_runs, 'max_total_gpu_seconds': cap_gpu_seconds, 'max_output_bytes': MAX_OUTPUT_BYTES,
         'spec': spec, 'source_bundle_sha256': source_digest, 'plan_sha256': plan_sha256,
