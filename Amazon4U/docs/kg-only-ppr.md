@@ -43,7 +43,7 @@ the graph table for this run and for step 4) and `tests/test_kg_ppr.py`.
 | Number type | 32-bit | Measured 0.22 s instead of 0.44 s per step. Checked after the run against 64-bit on one batch (see "KG-only of record") |
 | Where the code lives | The `kg-v3-graph` worktree, not a new `kg-only-ppr` worktree | At the start, `KG_V3` was not yet committed. It is now (merge 84c3345), and the code stayed here |
 | Batch size | 256 shoppers, not the plan's 512 | Peak memory at 256 was already 1.8 GB, above the plan's 1 GB |
-| Contrasts against LightGCN and KG + GNN | Not in this run | They need those models' stored per-user results; this run saves its own per-user results so they can be added later. The old KG-only contrast was removed by amendment v3.2.0 |
+| Contrasts against LightGCN and KG + GNN | Not in this run | They need those models' stored per-user results; this run saves its own per-user results so they can be added later. The old KG-only contrast was removed by amendment v3.2.0. The LightGCN contrast was added on 2026-11-28 in `docs/pre-step4-checks.md` |
 
 ## Cost, measured before the full run
 
@@ -196,8 +196,9 @@ shares without intervals. No-facts control lists were not saved, so it has no sh
 
 ## Not done in this step
 
-- Contrasts against LightGCN and KG + GNN. They need those models' stored per-user results on
-  the same eligible shoppers; the KG + GNN ones come from step 4. The old KG-only and old
+- Contrasts against KG + GNN. They come from step 4. The LightGCN contrast was done on
+  2026-11-28 (`docs/pre-step4-checks.md`): KG-only minus LightGCN NDCG@10 +0.0013 in both
+  conditions, interval above zero. The old KG-only and old
   KG + GNN are retired and are not compared (amendment v3.2.0, `docs/retire-v2-amendment.md`).
 - The hand-worked test uses a 4-node graph, not the plan's 3-node graph. It checks the same
   things.
