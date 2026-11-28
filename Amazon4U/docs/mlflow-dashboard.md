@@ -66,7 +66,21 @@ For example, if the downloaded folder is `research-training-v2`, run this comman
 ```
 
 The API equivalent is `import_runs(source_root, store, ("research-training-v2",), profile="research-training-v1")`.
-A profile requires exactly one explicit batch. Supported profiles are `training-mi-v1`, `research-training-v1`, `nomatrix-training-v1`, and `kg-gnn-graph-check-v1`.
+A profile requires exactly one explicit batch. Supported profiles are `training-mi-v1`, `research-training-v1`, `nomatrix-training-v1`, `kg-gnn-graph-check-v1`, `attention-training-v1`, `time-training-v1`, and `kg-gnn-v3-training-v1`.
+
+### Load protocol v3 step 4 runs
+
+Use the `kg-gnn-v3-training-v1` profile for KG + GNN runs under protocol v3.
+It accepts only the `no_matrices` design on the `kg_v3` graph, labelled "KG + GNN", and on the purchases-only `no_metadata` graph, labelled "KG + GNN no facts".
+It rejects the older graphs (`kg_v1`, `kg_v2_c`) and every other design, so retired v2 runs cannot enter under a v3 label.
+Step 4 has no tuning round, so every seed, 42 included, must have stage `final`.
+For example, if the downloaded folder is `kg-gnn-v3-training-v1`, run this command.
+
+```sh
+"$PY" -B scripts/mlflow_import.py --source-root "$SOURCE_ROOT" --store "$STORE" --batch kg-gnn-v3-training-v1 --profile kg-gnn-v3-training-v1
+```
+
+The historical verifier fails on a store that holds runs it does not expect, such as v3 runs. To repeat historical verification after loading them, use a separate store.
 Profiles retain their existing schema, model labels, and training-setting checks.
 Batch names contain only lowercase letters, digits, underscores, and hyphens, and start with a letter or digit.
 The importer discovers immediate `runs/run-N/result.json` files with positive numeric IDs, including IDs beyond the historical ranges.
