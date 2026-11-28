@@ -30,11 +30,10 @@ from types import SimpleNamespace
 
 import torch
 
-from scripts import graph_facts
+from scripts import kg_v3_graph
 from scripts.checkpoint_real_data import HETERO, _fixture, _settings
-from scripts.graph_variants import ALL_DESIGNS, KG_V1, KG_V2_C, NO_METADATA, SCHEMAS, SchemaHeteroGNN, \
+from scripts.graph_variants import ALL_DESIGNS, KG_V1, KG_V2_C, KG_V3, NO_METADATA, SCHEMAS, SchemaHeteroGNN, \
     build_variant_graph
-from scripts.kg_v2_validation import per_user_ndcg
 from scripts.profiling_data import ProfilingData
 from scripts.training_harness import PrivateRNG
 from scripts.training_run import BATCH_SIZE
@@ -43,7 +42,9 @@ from scripts.vectorized_evaluation import evaluate_model
 
 SCHEMA = 'amazon4u-graph-check-run-v1'
 MODEL_NAME = 'best_model.pt'
-GRAPHS = ('kg_v2_c', 'no_metadata')
+GRAPHS = ('kg_v2_c', 'no_metadata', 'kg_v3')
+# Draft 5 dropped these v3 link types for KG-only and KG + GNN alike (docs/kg-only-ppr.md).
+V3_DROPPED_INPUTS = ('series', 'accessory_for', 'has_accessory')
 
 
 def campaign_rng(seed, device, learning_rate):
@@ -54,12 +55,46 @@ def campaign_rng(seed, device, learning_rate):
     return PrivateRNG(SimpleNamespace(resolved_settings=settings), expectations['expected_runtime'])
 
 
-def variant_graph(data, graph, condition, facts_dir=None, facts_sha256=None, *, with_times=False):
+CUTOFFS = (5, 10, 20)
+PER_USER_METRICS = tuple(f'{m}@{k}' for m in ('NDCG', 'HitRate') for k in CUTOFFS)
+
+
+def selected_record(report):
+    """Everything kept from the selected epoch: per-user metrics, top-20 lists and coverage at every cutoff."""
+    rows = report['per_user_results']
+    top_20 = {r['user_id']: r['top_20'] for r in rows}
+    warm = report['audit']['warm_pool_size']
+    coverage = {f'CatalogCoverage@{k}': len({p for top in top_20.values() for p in top[:k]}) / warm for k in CUTOFFS}
+    if coverage['CatalogCoverage@10'] != report['overall_metrics']['CatalogCoverage@10']:
+        raise RuntimeError('coverage at 10 from the top-20 lists differs from the evaluator')
+    return {'overall_metrics': report['overall_metrics'], 'audit': report['audit'],
+            'per_user': {m: {r['user_id']: r['metrics'][m] for r in rows} for m in PER_USER_METRICS},
+            'top_20': top_20, 'selected_coverage': coverage}
+
+
+def v3_graph_inputs(graph_dir, graph_manifest_sha256, dataset_manifest_sha256):
+    """The v3 graph table's `build_variant_graph` inputs, without the link types Draft 5 dropped."""
+    if hashlib.sha256((Path(graph_dir) / kg_v3_graph.MANIFEST).read_bytes()).hexdigest() != graph_manifest_sha256:
+        raise ValueError('v3 graph manifest does not match its pinned SHA-256')
+    inputs, manifest = kg_v3_graph.load_graph_inputs(graph_dir)
+    if manifest['dataset_manifest_sha256'] != dataset_manifest_sha256:
+        raise ValueError('v3 graph was built from another dataset')
+    return {k: v for k, v in inputs.items() if k not in V3_DROPPED_INPUTS}
+
+
+def variant_graph(data, graph, condition, facts_dir=None, facts_sha256=None, *, with_times=False,
+                  manifest_sha256=None):
     """`with_times` adds each training pair's timestamp, which only the time design reads."""
+    if graph not in SCHEMAS:
+        raise ValueError(f'unknown graph {graph!r}')
     context = data.context(condition)
     schema = SCHEMAS[graph]
     times = {(u, p): t for u, p, _, t in data.train} if with_times else None
+    if schema is KG_V3:
+        inputs = v3_graph_inputs(facts_dir, facts_sha256, manifest_sha256)
+        return build_variant_graph(KG_V3, context, inputs.pop('product_categories'), purchase_times=times, **inputs)
     if schema is KG_V2_C:
+        from scripts import graph_facts
         brands, attributes, roles = graph_facts.load(facts_dir, facts_sha256)
         return build_variant_graph(KG_V2_C, context, data.product_categories, kg_v2_brands=brands,
                                    attributes=attributes, roles=roles, purchase_times=times)
@@ -67,7 +102,9 @@ def variant_graph(data, graph, condition, facts_dir=None, facts_sha256=None, *, 
         raise ValueError(f'{graph} takes no graph facts')
     if schema is NO_METADATA:
         return build_variant_graph(NO_METADATA, context, purchase_times=times)
-    return build_variant_graph(KG_V1, context, data.product_categories, data.product_brands, purchase_times=times)
+    if schema is KG_V1:
+        return build_variant_graph(KG_V1, context, data.product_categories, data.product_brands, purchase_times=times)
+    raise ValueError(f'no builder for graph {graph!r}')
 
 
 def _plan_of(design):
@@ -86,7 +123,7 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
         raise ValueError(f'graph must be one of {GRAPHS}')
     start = clock()
     data = ProfilingData(data_dir, manifest_sha256)
-    vg = variant_graph(data, graph, condition, facts_dir, facts_sha256,
+    vg = variant_graph(data, graph, condition, facts_dir, facts_sha256, manifest_sha256=manifest_sha256,
                        with_times=ALL_DESIGNS[design].time_rate is not None)
     trainer = VectorTrainer(SchemaHeteroGNN(vg, seed, device, ALL_DESIGNS[design]), data.validation_targets(),
                             rng=campaign_rng(seed, device, learning_rate), batch_size=BATCH_SIZE[HETERO],
@@ -113,8 +150,7 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
                   'overall_metrics': report['overall_metrics']}
         epochs.append(record)
         if trainer.best_model is not None and trainer.best_model['epoch'] == log['epoch']:
-            selected = {'epoch': log['epoch'], 'overall_metrics': report['overall_metrics'],
-                        'ndcg': per_user_ndcg(report)}
+            selected = {'epoch': log['epoch'], **selected_record(report)}
         print(json.dumps({k: record[k] for k in ('epoch', 'seconds', 'mean_total_loss')}
                          | {'NDCG@10': record['overall_metrics']['NDCG@10']}), file=stream, flush=True)
     model = None
@@ -135,7 +171,9 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
             'epochs': epochs, 'elapsed_seconds': clock() - start,
             'selected_epoch': selected and selected['epoch'],
             'selected_validation': selected and selected['overall_metrics'],
-            'ndcg': selected and selected['ndcg']} | ({} if model_out is None else {'model': model}) | attention
+            'ndcg': selected and selected['per_user']['NDCG@10'],
+            **{k: selected and selected[k] for k in ('per_user', 'top_20', 'selected_coverage', 'audit')}} \
+        | ({} if model_out is None else {'model': model}) | attention
 
 
 def save_model(best, path):
@@ -165,6 +203,7 @@ def rescore(data_dir, manifest_sha256, result, model_path, facts_dir=None):
     data = ProfilingData(data_dir, manifest_sha256)
     design = ALL_DESIGNS[spec.get('design', 'frozen')]
     vg = variant_graph(data, spec['graph'], spec['condition'], facts_dir, spec['graph_facts_manifest_sha256'],
+                       manifest_sha256=manifest_sha256,
                        with_times=design.time_rate is not None)
     model = SchemaHeteroGNN(vg, spec['seed'], torch.device('cpu'), design)
     with torch.no_grad():
