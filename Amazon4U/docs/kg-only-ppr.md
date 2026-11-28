@@ -88,9 +88,13 @@ interval is below zero in at least one condition:
 
 Notes:
 - Removing accessory links made the walk better in the all-ratings condition. With 454
-  links on 1.5% of products, they may pull the walk toward a few linked products. This is a
-  guess, not measured.
+  links on 1.5% of products, they pull the walk toward a few linked products. Measured on
+  2026-11-28 in `docs/accessory-walk-check.md`: linked accessories take 25 times more top-10
+  slots, but a slot on one holds the next purchase about half as often as other slots.
+- Series links had no measurable effect either way. Neither type is useless in general.
+  They did not help this walk on this data.
 - The Draft 5 limit applies: a type that does not help the walk might still help the GNN.
+  Dropped types leave the v3 graph, so KG + GNN does not see them and this is not tested.
 - Both chosen settings use the largest fact weight in the grid (2). The grid was fixed
   before the run and is not extended here; a larger weight might score higher.
 - The hub check says little by design. After O2 no product links to the root, so removing
