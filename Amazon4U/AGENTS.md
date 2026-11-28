@@ -38,7 +38,7 @@ Keep this section short and edit it in place. Record phase results in
   All six reproduce exactly on CPU (`docs/lightgcn-reuse-check.md`, mean NDCG@10 0.0313
   and 0.0317). KG-only minus LightGCN NDCG@10 is +0.0013 in both conditions, interval above
   zero (`docs/pre-step4-checks.md`). Step 4, KG + GNN training, is not approved.
-- The main suite has 977 tests.
+- The main suite has 993 tests.
 - These still need explicit approval: live Kaggle or GPU jobs, real-data training,
   profiling, comparative or final-test runs, held-out evaluation, new execution budgets,
   and any change to frozen science or criteria. A state or version change, graph build,
