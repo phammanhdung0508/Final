@@ -15,6 +15,8 @@ sys.path.insert(0, str(SCRIPTS))
 import mlflow_import as loader
 import verify_mlflow_dashboard as verifier
 
+V3 = "kg-gnn-v3-training-v1"
+
 
 def fixture(batch, model="kg_v2_c", *, condition="all_ratings", seed=42, lr=0.001):
     legacy = batch == "training-mi-v1"
@@ -34,6 +36,8 @@ def fixture(batch, model="kg_v2_c", *, condition="all_ratings", seed=42, lr=0.00
             spec["design"] = "no_matrices_attention"
         if batch == "time-training-v1":
             spec["design"] = "no_matrices_time"
+        if batch == V3:
+            spec.update({"design": "no_matrices", "stage": "final"})
     selected = {"NDCG@5": 0.02, "NDCG@10": 0.03, "NDCG@20": 0.04,
                 "HitRate@5": 0.04, "HitRate@10": 0.06, "HitRate@20": 0.08, "CatalogCoverage@10": 0.15}
     epochs = []
@@ -136,6 +140,34 @@ class ParseResultTests(unittest.TestCase):
             loader.parse_result(json.dumps(changed).encode(), "time-training-v1", "run-1",
                                 Path("/evidence/result.json"), profile="time-training-v1")
         self.assertNotIn("time-training-v1", loader.BATCHES)
+
+    def test_v3_profile_labels_step_4_models_and_stays_out_of_the_default_import(self):
+        for graph, label in (("kg_v3", "KG + GNN"), ("no_metadata", "KG + GNN no facts")):
+            for seed in (42, 2026, 3407):
+                data = fixture(V3, graph, seed=seed)
+                record = loader.parse_result(json.dumps(data).encode(), V3, "run-1", Path("/e/result.json"), profile=V3)
+                tags = dict(record.tags)
+                self.assertEqual((tags["model"], tags["source_profile"], tags["stage"]), (label, V3, "final"))
+        with self.assertRaisesRegex(ValueError, "explicit source profile"):
+            loader.parse_result(json.dumps(fixture(V3, "kg_v3")).encode(), V3, "run-1", Path("/e"))
+        self.assertNotIn(V3, loader.BATCHES)
+
+    def test_v3_profile_rejects_legacy_graphs_designs_and_stages(self):
+        data = fixture(V3, "kg_v3")
+        for change in ({"graph": "kg_v2_c"}, {"graph": "kg_v1"}, {"design": "frozen"},
+                       {"design": "no_matrices_attention"}, {"stage": "tuning"}):
+            bad = dict(data, spec=dict(data["spec"], **change))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                loader.parse_result(json.dumps(bad).encode(), V3, "run-1", Path("/e"), profile=V3)
+
+    def test_importer_loads_no_retired_v2_module(self):
+        root = SCRIPTS.parent
+        retired = json.loads((root / "configs/retire-v2-amendment.json").read_text())["retired_modules"]
+        code = "import json, sys; sys.path.insert(0, 'scripts'); import mlflow_import; print(json.dumps(sorted(sys.modules)))"
+        loaded = set(json.loads(subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True,
+                                               text=True, check=True).stdout))
+        names = set(retired) | {m.split(".", 1)[1] for m in retired}
+        self.assertEqual(sorted(loaded & names), [])
 
     def test_fail_closed_on_schema_identity_status_design_and_stage(self):
         cases = [
