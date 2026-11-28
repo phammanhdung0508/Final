@@ -1,23 +1,28 @@
-"""Protocol v3 step 4 on Kaggle: KG + GNN and its no-facts twin, 12 planned validation runs.
+"""Protocol v3 step 4 on Kaggle: KG + GNN and its no-facts twin, 20 planned validation runs.
 
 Step 4 of Draft 6 in docs/protocol-v3-amendment-proposal.md trains the core KG + GNN
 (`no_matrices` design, `configs/protocol-v3-plan.json`) on the v3 graph (`kg_v3`) and on
-the purchases-only graph (`no_metadata`): 2 graphs x 2 feedback conditions x seeds 42,
-2026 and 3407. The runner is `scripts.graph_check_run`; on `kg_v3` it builds the v3 graph
-of record without the link types Draft 5 dropped (series, accessory).
+the purchases-only graph (`no_metadata`), in both feedback conditions. The runner is
+`scripts.graph_check_run`; on `kg_v3` it builds the v3 graph of record without the link
+types Draft 5 dropped (series, accessory).
 
-- **No tuning round.** Every run is a final run at learning rate 0.0005, the rate the
-  v2.2.0 tuning chose for all four graph and condition groups. Each result holds every
-  per-user metric, top-20 list and coverage cutoff (`graph_check_run.selected_record`),
-  and each run saves its selected model as `best_model.pt` so the result can be re-scored
-  on CPU.
+- **Learning-rate tuning** (docs/learning-rate-tuning-amendment.md). Batch 1 is the 12
+  tuning runs: 0.0005, 0.001 and 0.002 at seed 42 for each graph and condition. Batch 2 is
+  the 8 final runs: seeds 2026 and 3407 at the rate with the best collected tuning
+  validation NDCG@10 of their group (exact ties earliest in that order). The selected
+  tuning run is that group's seed 42. A final run cannot be bundled until its group's
+  three tuning runs are collected.
+- **Every score is recorded.** Each result holds every per-user metric, top-20 list and
+  coverage cutoff (`graph_check_run.selected_record`), and each run saves its selected
+  model as `best_model.pt` so the result can be re-scored on CPU.
 - **The v3 graph comes from its own private dataset** (`GRAPH_DATASET`): the graph table
   and manifest that KG-only used, pinned by `GRAPH_MANIFEST_SHA256`.
 - **Bookings per graph.** `kg_v3` runs book 10,800 s so a 100-epoch run fits;
   `no_metadata` runs book 7,470 s. The ledger in `data/reports/kg-gnn-v3-training-v1/runs/`
-  is capped at `CAP_GPU_SECONDS`. A run that stays queued past 30 minutes is given up.
-- **Approval** is one user approval bound to the plan digest, the source bundle digest,
-  both datasets, the graph manifest and the cap.
+  is counted per batch, each held to its own cap (`BATCHES`). A run that stays queued past
+  30 minutes is given up.
+- **Approval** is one user approval per batch, bound to the plan digest, the source bundle
+  digest, both datasets, the graph manifest and the batch cap.
 - This module loads no retired v2 script (tests/test_amazon4u_kg_gnn_v3.py).
 
 Usage:
@@ -45,7 +50,7 @@ from multiautoresearch.adapters.amazon4u import Amazon4UError
 from multiautoresearch.adapters.amazon4u_gpu import OWNER, _canonical, _sha256
 from multiautoresearch.adapters.amazon4u_profile import KAGGLE_METADATA_NAME, KaggleDatasetCli, \
     launch as profile_launch
-from multiautoresearch.adapters.amazon4u_training import training_ledger
+from multiautoresearch.adapters.amazon4u_training import LEARNING_RATES, collected_runs
 from scripts import kg_v3_graph
 from scripts.graph_check_run import v3_graph_inputs
 
@@ -57,20 +62,22 @@ SCHEMA_APPROVAL = 'amazon4u-kg-gnn-v3-training-approval-v1'
 DOCUMENTATION = 'docs/protocol-v3-amendment-proposal.md (Draft 6, step 4)'
 GRAPHS = ('kg_v3', 'no_metadata')
 CONDITIONS = ('all_ratings', 'rating_ge_4')
-SEEDS = (42, 2026, 3407)
-RUNS = {i + 1: (g, c, seed) for i, (g, c, seed) in
-        enumerate((g, c, seed) for g in GRAPHS for c in CONDITIONS for seed in SEEDS)}
-LEARNING_RATE = 0.0005
+TUNING_SEED, FINAL_SEEDS = 42, (2026, 3407)
+TUNING = {i + 1: (g, c, lr) for i, (g, c, lr) in
+          enumerate((g, c, lr) for g in GRAPHS for c in CONDITIONS for lr in LEARNING_RATES)}
+FINAL = {len(TUNING) + i + 1: (g, c, seed) for i, (g, c, seed) in
+         enumerate((g, c, seed) for g in GRAPHS for c in CONDITIONS for seed in FINAL_SEEDS)}
 DESIGN = 'no_matrices'
 # data/processed/kg-v3-graph-mi-v8, the graph of the KG-only of record (kg-only-ppr-v2).
 GRAPH_MANIFEST_SHA256 = 'c572f637ac83ada524b48bcae7127fa7893ce3ab4e386d0231b5cf7627266e7c'
 GRAPH_DATASET = f'{OWNER}/amazon4u-mi-kg-v3-graph'
 BOOKINGS = {'kg_v3': 10800, 'no_metadata': gc.BOOKING}
-CAP_GPU_SECONDS = 12 * 3600
+# The v2.2.0 no-matrices campaign's caps: its batches used 23,113 and 21,597 s of them.
+BATCHES = {1: (sorted(TUNING), 64800), 2: (sorted(FINAL), 36000)}
 QUEUE_LIMIT_SECONDS = 1800
-APPROVAL_KEYS = {'schema_version', 'plan_sha256', 'source_bundle_sha256', 'dataset_ref', 'dataset_manifest_sha256',
-                 'graph_dataset_ref', 'graph_manifest_sha256', 'cap_gpu_seconds', 'approved_by', 'approved_on',
-                 'statement'}
+APPROVAL_KEYS = {'schema_version', 'batch', 'plan_sha256', 'source_bundle_sha256', 'dataset_ref',
+                 'dataset_manifest_sha256', 'graph_dataset_ref', 'graph_manifest_sha256', 'cap_gpu_seconds',
+                 'approved_by', 'approved_on', 'statement'}
 
 _RUNNER_ARGS = '"--out", str(out / "{result}"), *args]'
 if _RUNNER_ARGS not in gc.KERNEL:
@@ -81,22 +88,55 @@ KERNEL = (gc.KERNEL
           .replace(_RUNNER_ARGS, f'"--out", str(out / "{{result}}"), "--model-out", str(out / "{gc.MODEL_NAME}"), *args]'))
 
 
-def run_spec(run, manifest_sha256):
-    """The runner's `spec` for planned run `run`; refuses any run outside the plan."""
-    if run not in RUNS:
-        raise Amazon4UError(f'run must be 1 to {len(RUNS)}')
-    graph, condition, seed = RUNS[run]
-    return {'graph': graph, 'condition': condition, 'learning_rate': LEARNING_RATE, 'seed': seed,
+def _spec(graph, condition, learning_rate, seed, stage, manifest_sha256):
+    return {'graph': graph, 'condition': condition, 'learning_rate': learning_rate, 'seed': seed,
             'batch_size': 1024, 'dataset_manifest_sha256': manifest_sha256,
             'graph_facts_manifest_sha256': GRAPH_MANIFEST_SHA256 if graph == 'kg_v3' else None,
-            'stage': 'final', 'design': DESIGN}
+            'stage': stage, 'design': DESIGN}
+
+
+def select_learning_rate(reports, graph, condition):
+    """The final rule for one group, from its three collected tuning runs; None if incomplete."""
+    best = {}
+    for record in collected_runs(reports).values():
+        s = record['spec']
+        if s['stage'] == 'tuning' and (s['graph'], s['condition']) == (graph, condition):
+            best[s['learning_rate']] = record['best_validation_NDCG@10']
+    if set(best) != set(LEARNING_RATES):
+        return None
+    top = max(best.values())
+    return next(lr for lr in LEARNING_RATES if best[lr] == top)
+
+
+def run_spec(run, manifest_sha256, reports=REPORTS):
+    """The runner's `spec` for planned run `run`; a final run needs its group's tuning collected."""
+    if run in TUNING:
+        graph, condition, lr = TUNING[run]
+        return _spec(graph, condition, lr, TUNING_SEED, 'tuning', manifest_sha256)
+    if run not in FINAL:
+        raise Amazon4UError(f'run must be 1 to {len(TUNING) + len(FINAL)}')
+    graph, condition, seed = FINAL[run]
+    lr = select_learning_rate(reports, graph, condition)
+    if lr is None:
+        raise Amazon4UError('final runs wait until all three tuning runs of the group are collected')
+    return _spec(graph, condition, lr, seed, 'final', manifest_sha256)
+
+
+def batch_of(run):
+    return next((b for b, (runs, _) in BATCHES.items() if run in runs), None)
 
 
 def plan(manifest_sha256):
     return {'schema_version': SCHEMA_PLAN, 'documentation': DOCUMENTATION, 'category': 'Musical_Instruments',
-            'split': 'validation', 'runs': {str(r): run_spec(r, manifest_sha256) for r in RUNS},
+            'split': 'validation', 'design': DESIGN,
+            'tuning_runs': {str(r): run_spec(r, manifest_sha256) for r in TUNING},
+            'final_runs': {str(r): {'graph': g, 'condition': c, 'seed': seed} for r, (g, c, seed) in FINAL.items()},
+            'final_rule': {'select': 'best_tuning_validation_NDCG@10_per_graph_and_condition',
+                           'ties': 'earliest_in_learning_rate_order', 'learning_rate_order': list(LEARNING_RATES),
+                           'selected_tuning_run_is_final_seed': TUNING_SEED},
+            'batches': {str(b): {'runs': runs, 'cap_gpu_seconds': cap} for b, (runs, cap) in BATCHES.items()},
             'dropped_v3_link_types': ['series', 'accessory'], 'saves_model': gc.MODEL_NAME,
-            'graph_dataset_ref': GRAPH_DATASET, 'booking_seconds': BOOKINGS, 'cap_gpu_seconds': CAP_GPU_SECONDS,
+            'graph_dataset_ref': GRAPH_DATASET, 'booking_seconds': BOOKINGS,
             'queue_limit_seconds': QUEUE_LIMIT_SECONDS}
 
 
@@ -126,47 +166,69 @@ def build_graph_upload_dir(graph_dir, manifest_sha256, out_dir):
     return GRAPH_DATASET
 
 
-def build_bundle(run, dataset_ref, manifest_sha256, graph_dir, out_dir, *, root=ROOT):
+def build_bundle(run, dataset_ref, manifest_sha256, graph_dir, out_dir, *, root=ROOT, reports=REPORTS):
     gc._check_refs(dataset_ref, manifest_sha256)
-    spec = run_spec(run, manifest_sha256)
+    spec = run_spec(run, manifest_sha256, reports)
     return gc.write_bundle(run, spec, dataset_ref, graph_dir, spec['graph_facts_manifest_sha256'], out_dir,
                            purpose=PURPOSE, slug_prefix='amazon4u-kg-gnn-v3-run', kernel_template=KERNEL,
-                           plan_sha256=plan_sha256(manifest_sha256), max_runs=len(RUNS),
-                           cap_gpu_seconds=CAP_GPU_SECONDS, saves_model=True, booking=BOOKINGS[spec['graph']],
-                           root=root, facts_dataset=GRAPH_DATASET,
+                           plan_sha256=plan_sha256(manifest_sha256), max_runs=len(TUNING) + len(FINAL),
+                           cap_gpu_seconds=BATCHES[batch_of(run)][1], saves_model=True,
+                           booking=BOOKINGS[spec['graph']], root=root, facts_dataset=GRAPH_DATASET,
                            check_facts=lambda d, _sha: check_graph(d, manifest_sha256))
 
 
-def approve(approval, manifest, manifest_sha):
-    """The user's step 4 approval, bound to the plan, sources, data, graph and cap."""
-    if manifest.get('purpose') != PURPOSE or not manifest.get('saves_model'):
-        raise Amazon4UError('not a KG + GNN v3 step 4 bundle')
-    spec = manifest['spec']
-    if spec != run_spec(manifest['run'], manifest['dataset_manifest_sha256']):
-        raise Amazon4UError('bundle spec is not the planned run')
-    if manifest['timeout_seconds'] != BOOKINGS[spec['graph']] or manifest['max_total_gpu_seconds'] != CAP_GPU_SECONDS:
-        raise Amazon4UError('bundle booking or cap is not the planned one')
-    if manifest['extra_dataset_refs'] != ([GRAPH_DATASET] if spec['graph'] == 'kg_v3' else []):
-        raise Amazon4UError('bundle graph dataset is not the planned one')
-    if type(approval) is not dict or set(approval) != APPROVAL_KEYS \
-            or approval['schema_version'] != SCHEMA_APPROVAL or approval['approved_by'] != 'user':
-        raise Amazon4UError('approval must be a user KG + GNN v3 step 4 approval')
-    for key, want in (('plan_sha256', manifest['plan_sha256']),
-                      ('source_bundle_sha256', manifest['source_bundle_sha256']),
-                      ('dataset_ref', manifest['dataset_ref']),
-                      ('dataset_manifest_sha256', manifest['dataset_manifest_sha256']),
-                      ('graph_dataset_ref', GRAPH_DATASET),
-                      ('graph_manifest_sha256', GRAPH_MANIFEST_SHA256),
-                      ('cap_gpu_seconds', CAP_GPU_SECONDS)):
-        if approval[key] != want:
-            raise Amazon4UError(f'approval {key} does not match this bundle; launch refused')
-    if type(approval['statement']) is not str or not approval['statement'].strip():
-        raise Amazon4UError('approval must quote the user statement')
+def approver(reports):
+    """The user's approval of one batch, bound to the plan, sources, data, graph and batch cap."""
+    def approve(approval, manifest, manifest_sha):
+        if manifest.get('purpose') != PURPOSE or not manifest.get('saves_model'):
+            raise Amazon4UError('not a KG + GNN v3 step 4 bundle')
+        spec, batch = manifest['spec'], batch_of(manifest['run'])
+        if spec != run_spec(manifest['run'], manifest['dataset_manifest_sha256'], reports):
+            raise Amazon4UError('bundle spec is not the planned run')
+        if manifest['timeout_seconds'] != BOOKINGS[spec['graph']] \
+                or manifest['max_total_gpu_seconds'] != BATCHES[batch][1]:
+            raise Amazon4UError('bundle booking or cap is not the planned one')
+        if manifest['extra_dataset_refs'] != ([GRAPH_DATASET] if spec['graph'] == 'kg_v3' else []):
+            raise Amazon4UError('bundle graph dataset is not the planned one')
+        if type(approval) is not dict or set(approval) != APPROVAL_KEYS \
+                or approval['schema_version'] != SCHEMA_APPROVAL or approval['approved_by'] != 'user':
+            raise Amazon4UError('approval must be a user KG + GNN v3 step 4 approval')
+        if approval['batch'] != batch:
+            raise Amazon4UError(f'run {manifest["run"]} is not in approved batch {approval["batch"]}')
+        for key, want in (('plan_sha256', manifest['plan_sha256']),
+                          ('source_bundle_sha256', manifest['source_bundle_sha256']),
+                          ('dataset_ref', manifest['dataset_ref']),
+                          ('dataset_manifest_sha256', manifest['dataset_manifest_sha256']),
+                          ('graph_dataset_ref', GRAPH_DATASET),
+                          ('graph_manifest_sha256', GRAPH_MANIFEST_SHA256),
+                          ('cap_gpu_seconds', BATCHES[batch][1])):
+            if approval[key] != want:
+                raise Amazon4UError(f'approval {key} does not match this bundle; launch refused')
+        if type(approval['statement']) is not str or not approval['statement'].strip():
+            raise Amazon4UError('approval must quote the user statement')
+    return approve
+
+
+def batch_ledger(batch):
+    """Booked seconds of the batch's uncollected runs plus actual use of its collected ones."""
+    runs = set(BATCHES[batch][0])
+
+    def ledger(reports):
+        collected, total = collected_runs(reports), 0
+        for path in Path(reports).glob('run-*.reserved.json'):
+            run = int(path.name.split('.')[0].split('-')[1])
+            if run in runs:
+                total += (collected[run]['actual_gpu_seconds'] if run in collected
+                          else json.loads(path.read_text())['booked_gpu_seconds'])
+        return total
+    return ledger
 
 
 def launch(bundle_dir, approval_path, transport, datasets, *, reports=REPORTS, **kw):
+    batch = batch_of(json.loads((Path(bundle_dir) / 'bundle.json').read_text())['run'])
     return profile_launch(bundle_dir, approval_path, transport, datasets, reports=reports, collect=gc.collect,
-                          approve=approve, ledger=training_ledger, queue_limit=QUEUE_LIMIT_SECONDS, **kw)
+                          approve=approver(reports), ledger=batch_ledger(batch), queue_limit=QUEUE_LIMIT_SECONDS,
+                          **kw)
 
 
 def main(argv=None):
@@ -180,6 +242,7 @@ def main(argv=None):
     b.add_argument('--run', type=int, required=True)
     for name in ('--dataset-ref', '--manifest-sha256', '--graph', '--out'):
         b.add_argument(name, required=True)
+    b.add_argument('--reports', default=str(REPORTS))
     lp = sub.add_parser('launch')
     for name in ('--bundle', '--approval', '--kaggle'):
         lp.add_argument(name, required=True)
@@ -193,7 +256,8 @@ def main(argv=None):
         print(build_graph_upload_dir(args.graph, args.manifest_sha256, args.out))
         return 0
     if args.command == 'bundle':
-        manifest = build_bundle(args.run, args.dataset_ref, args.manifest_sha256, args.graph, args.out)
+        manifest = build_bundle(args.run, args.dataset_ref, args.manifest_sha256, args.graph, args.out,
+                                reports=Path(args.reports))
         print(json.dumps({'run': manifest['run'], 'kernel_ref': manifest['kernel_ref'], 'spec': manifest['spec'],
                           'timeout_seconds': manifest['timeout_seconds'],
                           'source_bundle_sha256': manifest['source_bundle_sha256'],

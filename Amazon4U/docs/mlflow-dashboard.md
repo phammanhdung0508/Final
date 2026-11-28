@@ -72,6 +72,7 @@ A profile requires exactly one explicit batch. Supported profiles are `training-
 
 Use the `kg-gnn-v3-training-v1` profile for KG + GNN runs under protocol v3.
 It accepts only the `no_matrices` design on the `kg_v3` graph, labelled "KG + GNN", and on the purchases-only `no_metadata` graph, labelled "KG + GNN no facts".
+Seed 42 runs must be tuning runs and seeds 2026 and 3407 must be final runs, as the learning-rate tuning rule sets them.
 It rejects the older graphs (`kg_v1`, `kg_v2_c`) and every other design, so retired v2 runs cannot enter under a v3 label.
 Step 4 has no tuning round, so every seed, 42 included, must have stage `final`.
 For example, if the downloaded folder is `kg-gnn-v3-training-v1`, run this command.

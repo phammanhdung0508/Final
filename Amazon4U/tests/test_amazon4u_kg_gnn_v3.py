@@ -1,6 +1,6 @@
-"""Protocol v3 step 4 on Kaggle: plan, graph dataset, bundles, approval and collection.
+"""Protocol v3 step 4 on Kaggle: plan, tuning rule, batches, graph dataset, approval and collection.
 
-The kernel of run 1 (v3 graph, all ratings, seed 42) runs on CPU over the shared synthetic
+The kernel of run 1 (v3 graph, all ratings, learning rate 0.0005, seed 42) runs on CPU over the shared synthetic
 dataset, with a synthetic v3 graph table pinned in place of the graph of record.
 """
 
@@ -30,6 +30,16 @@ from test_amazon4u_gpu import FakeCli, pushed
 from test_amazon4u_profile import DATASET_REF, ProfileCase, shared
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def collected(reports, run, score, seconds=600):
+    """A ledger entry for a collected run, as `collect` leaves it."""
+    graph, condition, lr = v3.TUNING[run]
+    (reports / f'run-{run}').mkdir(parents=True)
+    (reports / f'run-{run}.reserved.json').write_text(json.dumps({'booked_gpu_seconds': v3.BOOKINGS[graph]}))
+    (reports / f'run-{run}' / 'record.json').write_text(json.dumps({
+        'spec': {'graph': graph, 'condition': condition, 'learning_rate': lr, 'stage': 'tuning'},
+        'best_validation_NDCG@10': score, 'actual_gpu_seconds': seconds}))
 
 
 def fixture_graph(splits, root, dataset_sha):
@@ -63,7 +73,7 @@ class KgGnnV3Tests(ProfileCase):
         shutil.copytree(shared()['root'] / 'input', inputs)
         v3.build_graph_upload_dir(cls.graph, cls.sha, inputs / 'amazon4u-mi-kg-v3-graph')
         cls.bundle, cls.out = tmp / 'bundle', tmp / 'working'
-        cls.manifest = v3.build_bundle(1, DATASET_REF, cls.sha, cls.graph, cls.bundle)
+        cls.manifest = v3.build_bundle(1, DATASET_REF, cls.sha, cls.graph, cls.bundle, reports=tmp / 'no-reports')
         cls.out.mkdir()
         kernel = runpy.run_path(str(cls.bundle / 'kernel.py'))
         with patch.dict(os.environ, {'CUBLAS_WORKSPACE_CONFIG': ':4096:8'}):
@@ -77,23 +87,59 @@ class KgGnnV3Tests(ProfileCase):
 
     def approval(self, **changes):
         m = self.manifest
-        return {'schema_version': v3.SCHEMA_APPROVAL, 'plan_sha256': m['plan_sha256'],
+        return {'schema_version': v3.SCHEMA_APPROVAL, 'batch': 1, 'plan_sha256': m['plan_sha256'],
                 'source_bundle_sha256': m['source_bundle_sha256'], 'dataset_ref': DATASET_REF,
                 'dataset_manifest_sha256': self.sha, 'graph_dataset_ref': v3.GRAPH_DATASET,
-                'graph_manifest_sha256': self.graph_sha, 'cap_gpu_seconds': v3.CAP_GPU_SECONDS,
+                'graph_manifest_sha256': self.graph_sha, 'cap_gpu_seconds': v3.BATCHES[1][1],
                 'approved_by': 'user', 'approved_on': '2026-11-28', 'statement': 'approve step 4', **changes}
 
-    def test_plan_is_12_final_runs_of_both_models_at_one_learning_rate(self):
-        runs = v3.plan(self.sha)['runs']
-        self.assertEqual(sorted(map(int, runs)), list(range(1, 13)))
-        cells = sorted((s['graph'], s['condition'], s['seed']) for s in runs.values())
-        self.assertEqual(cells, sorted((g, c, seed) for g in ('kg_v3', 'no_metadata')
-                                       for c in ('all_ratings', 'rating_ge_4') for seed in (42, 2026, 3407)))
-        self.assertEqual({(s['stage'], s['design'], s['learning_rate']) for s in runs.values()},
-                         {('final', 'no_matrices', 0.0005)})
-        for run in (0, 13):
+    def test_plan_tunes_three_rates_at_seed_42_then_trains_two_final_seeds(self):
+        p = v3.plan(self.sha)
+        tuning = sorted((s['graph'], s['condition'], s['learning_rate'], s['seed'], s['stage'])
+                        for s in p['tuning_runs'].values())
+        self.assertEqual(tuning, sorted((g, c, lr, 42, 'tuning') for g in ('kg_v3', 'no_metadata')
+                                        for c in ('all_ratings', 'rating_ge_4') for lr in (0.0005, 0.001, 0.002)))
+        self.assertEqual(sorted((f['graph'], f['condition'], f['seed']) for f in p['final_runs'].values()),
+                         sorted((g, c, seed) for g in ('kg_v3', 'no_metadata')
+                                for c in ('all_ratings', 'rating_ge_4') for seed in (2026, 3407)))
+        self.assertEqual({s['design'] for s in p['tuning_runs'].values()}, {'no_matrices'})
+        self.assertEqual((p['batches']['1']['runs'], p['batches']['2']['runs']),
+                         (list(range(1, 13)), list(range(13, 21))))
+        for run in (0, 21):
             with self.assertRaises(Amazon4UError):
-                v3.run_spec(run, self.sha)
+                v3.run_spec(run, self.sha, self.case)
+
+    def test_final_runs_wait_for_tuning_then_take_the_best_rate_of_their_group(self):
+        reports = self.case / 'reports'
+        final = next(r for r, (g, c, _) in v3.FINAL.items() if (g, c) == ('kg_v3', 'rating_ge_4'))
+        with self.assertRaisesRegex(Amazon4UError, 'wait until all three tuning runs'):
+            v3.run_spec(final, self.sha, reports)
+        group = [r for r, (g, c, _) in v3.TUNING.items() if (g, c) == ('kg_v3', 'rating_ge_4')]
+        for run, score in zip(group, (0.030, 0.032, 0.032)):
+            collected(reports, run, score)
+        spec = v3.run_spec(final, self.sha, reports)
+        self.assertEqual((spec['learning_rate'], spec['stage'], spec['graph_facts_manifest_sha256']),
+                         (0.001, 'final', self.graph_sha))
+        other = next(r for r, (g, c, _) in v3.FINAL.items() if (g, c) == ('kg_v3', 'all_ratings'))
+        with self.assertRaises(Amazon4UError):
+            v3.run_spec(other, self.sha, reports)
+
+    def test_final_runs_are_batch_2_with_its_own_cap_approval_and_ledger(self):
+        reports = self.case / 'reports'
+        for run, (g, c, lr) in v3.TUNING.items():
+            if (g, c) == ('no_metadata', 'all_ratings'):
+                collected(reports, run, 0.03 if lr == 0.0005 else 0.02)
+        final = next(r for r, (g, c, _) in v3.FINAL.items() if (g, c) == ('no_metadata', 'all_ratings'))
+        m = v3.build_bundle(final, DATASET_REF, self.sha, self.graph, self.case / 'f', reports=reports)
+        self.assertEqual((m['spec']['learning_rate'], m['max_total_gpu_seconds']), (0.0005, v3.BATCHES[2][1]))
+        sha = load_bundle(self.case / 'f')[1]
+        with self.assertRaisesRegex(Amazon4UError, 'not in approved batch'):
+            v3.approver(reports)(self.approval(), m, sha)
+        v3.approver(reports)(self.approval(batch=2, cap_gpu_seconds=v3.BATCHES[2][1], plan_sha256=m['plan_sha256'],
+                                           source_bundle_sha256=m['source_bundle_sha256']), m, sha)
+        self.assertEqual((v3.batch_ledger(1)(reports), v3.batch_ledger(2)(reports)), (3 * 600, 0))
+        (reports / f'run-{final}.reserved.json').write_text(json.dumps({'booked_gpu_seconds': gc.BOOKING}))
+        self.assertEqual(v3.batch_ledger(2)(reports), gc.BOOKING)
 
     def test_kernel_trains_on_the_v3_graph_without_dropped_links_and_rescores_exactly(self):
         self.assertEqual(self.result['status'], 'run_complete')
@@ -127,7 +173,7 @@ class KgGnnV3Tests(ProfileCase):
     def test_only_v3_graph_bundles_mount_the_graph_dataset_and_bookings_follow_the_graph(self):
         self.assertEqual(self.manifest['extra_dataset_refs'], [v3.GRAPH_DATASET])
         self.assertEqual(self.manifest['timeout_seconds'], 10800)
-        bare = v3.build_bundle(7, DATASET_REF, self.sha, self.graph, self.case / 'b7')
+        bare = v3.build_bundle(7, DATASET_REF, self.sha, self.graph, self.case / 'b7', reports=self.case)
         self.assertEqual((bare['spec']['graph'], bare['extra_dataset_refs'], bare['timeout_seconds']),
                          ('no_metadata', [], gc.BOOKING))
         sources = json.loads((self.case / 'b7' / 'kernel-metadata.json').read_text())['dataset_sources']
@@ -135,21 +181,22 @@ class KgGnnV3Tests(ProfileCase):
 
     def test_a_graph_other_than_the_pinned_one_is_refused(self):
         with patch.object(v3, 'GRAPH_MANIFEST_SHA256', '1' * 64), self.assertRaisesRegex(ValueError, 'pinned'):
-            v3.build_bundle(1, DATASET_REF, self.sha, self.graph, self.case / 'wrong')
+            v3.build_bundle(1, DATASET_REF, self.sha, self.graph, self.case / 'wrong', reports=self.case)
         self.assertFalse((self.case / 'wrong').exists())
 
     def test_mismatched_approvals_are_refused(self):
-        sha = load_bundle(self.bundle)[1]
-        for change in ({'plan_sha256': '0' * 64}, {'cap_gpu_seconds': 64800}, {'graph_manifest_sha256': '0' * 64},
+        sha, approve = load_bundle(self.bundle)[1], v3.approver(self.case)
+        for change in ({'plan_sha256': '0' * 64}, {'batch': 2}, {'cap_gpu_seconds': v3.BATCHES[2][1]},
+                       {'graph_manifest_sha256': '0' * 64},
                        {'graph_dataset_ref': gc.FACTS_DATASET}, {'schema_version': gc.SCHEMA_APPROVAL},
                        {'approved_by': 'agent'}, {'statement': ' '}):
             with self.subTest(change), self.assertRaises(Amazon4UError):
-                v3.approve(self.approval(**change), self.manifest, sha)
-        v3.approve(self.approval(), self.manifest, sha)
-        for change in ({'timeout_seconds': gc.BOOKING}, {'spec': {**self.manifest['spec'], 'stage': 'tuning'}},
+                approve(self.approval(**change), self.manifest, sha)
+        approve(self.approval(), self.manifest, sha)
+        for change in ({'timeout_seconds': gc.BOOKING}, {'spec': {**self.manifest['spec'], 'stage': 'final'}},
                        {'extra_dataset_refs': [gc.FACTS_DATASET]}, {'purpose': 'research_training_v1'}):
             with self.subTest(change), self.assertRaises(Amazon4UError):
-                v3.approve(self.approval(), {**self.manifest, **change}, sha)
+                approve(self.approval(), {**self.manifest, **change}, sha)
 
     def test_launch_collects_the_run_and_its_model(self):
         gpu = self.case / 'gpu'
@@ -177,7 +224,7 @@ class KgGnnV3Tests(ProfileCase):
         profile = 'kg-gnn-v3-training-v1'
         record = loader.parse_result(json.dumps(self.result).encode(), profile, 'run-1', Path('/e/result.json'),
                                      profile=profile)
-        self.assertEqual((dict(record.tags)['model'], dict(record.tags)['stage']), ('KG + GNN', 'final'))
+        self.assertEqual((dict(record.tags)['model'], dict(record.tags)['stage']), ('KG + GNN', 'tuning'))
 
     def test_adapter_loads_no_retired_v2_module(self):
         retired = json.loads((ROOT / 'configs/retire-v2-amendment.json').read_text())['retired_modules']
