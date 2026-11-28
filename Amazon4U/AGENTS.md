@@ -37,7 +37,7 @@ Keep this section short and edit it in place. Record phase results in
   and 0.0330 (ratings 4 or more). The v2.2.0 LightGCN validation runs are reused under v3.
   All six reproduce exactly on CPU (`docs/lightgcn-reuse-check.md`, mean NDCG@10 0.0313
   and 0.0317). Step 4, KG + GNN training, is not approved.
-- The main suite has 961 tests.
+- The main suite has 964 tests.
 - These still need explicit approval: live Kaggle or GPU jobs, real-data training,
   profiling, comparative or final-test runs, held-out evaluation, new execution budgets,
   and any change to frozen science or criteria. A state or version change, graph build,
