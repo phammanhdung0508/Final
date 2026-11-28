@@ -37,7 +37,7 @@ def fixture(batch, model="kg_v2_c", *, condition="all_ratings", seed=42, lr=0.00
         if batch == "time-training-v1":
             spec["design"] = "no_matrices_time"
         if batch == V3:
-            spec.update({"design": "no_matrices", "stage": "final"})
+            spec["design"] = "no_matrices"
     selected = {"NDCG@5": 0.02, "NDCG@10": 0.03, "NDCG@20": 0.04,
                 "HitRate@5": 0.04, "HitRate@10": 0.06, "HitRate@20": 0.08, "CatalogCoverage@10": 0.15}
     epochs = []
@@ -147,7 +147,8 @@ class ParseResultTests(unittest.TestCase):
                 data = fixture(V3, graph, seed=seed)
                 record = loader.parse_result(json.dumps(data).encode(), V3, "run-1", Path("/e/result.json"), profile=V3)
                 tags = dict(record.tags)
-                self.assertEqual((tags["model"], tags["source_profile"], tags["stage"]), (label, V3, "final"))
+                self.assertEqual((tags["model"], tags["source_profile"], tags["stage"]),
+                                 (label, V3, "tuning" if seed == 42 else "final"))
         with self.assertRaisesRegex(ValueError, "explicit source profile"):
             loader.parse_result(json.dumps(fixture(V3, "kg_v3")).encode(), V3, "run-1", Path("/e"))
         self.assertNotIn(V3, loader.BATCHES)
@@ -155,7 +156,7 @@ class ParseResultTests(unittest.TestCase):
     def test_v3_profile_rejects_legacy_graphs_designs_and_stages(self):
         data = fixture(V3, "kg_v3")
         for change in ({"graph": "kg_v2_c"}, {"graph": "kg_v1"}, {"design": "frozen"},
-                       {"design": "no_matrices_attention"}, {"stage": "tuning"}):
+                       {"design": "no_matrices_attention"}, {"stage": "final"}):
             bad = dict(data, spec=dict(data["spec"], **change))
             with self.subTest(change=change), self.assertRaises(ValueError):
                 loader.parse_result(json.dumps(bad).encode(), V3, "run-1", Path("/e"), profile=V3)

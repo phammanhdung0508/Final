@@ -54,7 +54,6 @@ class BatchPolicy:
     run_numbers: tuple[int, ...]
     labels: tuple[tuple[str, str], ...]
     design: str | None = None
-    tuning_seed: int | None = 42
 
 
 BATCHES = {
@@ -81,10 +80,10 @@ PROFILES = BATCHES | {
         "amazon4u-graph-check-run-v1", (), (("kg_v2_c", "Attention KG + GNN"),), "no_matrices_attention"),
     "time-training-v1": BatchPolicy(
         "amazon4u-graph-check-run-v1", (), (("kg_v2_c", "Time KG + GNN"),), "no_matrices_time"),
-    # Protocol v3 step 4: no tuning round, so every seed is a final run.
+    # Protocol v3 step 4: seed 42 tunes the learning rate, seeds 2026 and 3407 are final.
     "kg-gnn-v3-training-v1": BatchPolicy(
         "amazon4u-graph-check-run-v1", (),
-        (("kg_v3", "KG + GNN"), ("no_metadata", "KG + GNN no facts")), "no_matrices", None),
+        (("kg_v3", "KG + GNN"), ("no_metadata", "KG + GNN no facts")), "no_matrices"),
 }
 
 
@@ -178,7 +177,7 @@ def parse_result(raw: bytes, batch: str, source_run_id: str, source_file: Path,
     seed = integer(spec["seed"], "seed", 0, 10000)
     require(seed in ((42,) if graph_check else (42, 2026, 3407)), "unapproved seed")
     if not graph_check:
-        require(spec["stage"] == ("tuning" if seed == policy.tuning_seed else "final"), "invalid training stage")
+        require(spec["stage"] == ("tuning" if seed == 42 else "final"), "invalid training stage")
     lr = number(spec["learning_rate"], "learning_rate")
     require(lr in (0.0005, 0.001, 0.002) and (not graph_check or lr == 0.001), "unapproved learning rate")
     size = integer(spec["batch_size"], "batch_size", 1, 100000)

@@ -7,15 +7,32 @@
 ## What step 4 trains
 
 The core KG + GNN (`no_matrices` design, `configs/protocol-v3-plan.json`) and its no-facts
-twin, on Musical_Instruments validation. That is 12 runs: 2 graphs, 2 feedback conditions
-and seeds 42, 2026 and 3407.
+twin, on Musical_Instruments validation, in both feedback conditions. The learning rate is
+tuned as the agreed rule says (`docs/learning-rate-tuning-amendment.md`). That is 20 runs
+in two batches.
 
-| Runs | Graph | Model label in MLflow |
+| Batch | Runs | What |
 |---|---|---|
-| 1 to 6 | `kg_v3`: the v3 graph of record without series and accessory links | KG + GNN |
-| 7 to 12 | `no_metadata`: purchase links only | KG + GNN no facts |
+| 1 | 1 to 12 | Tuning: learning rates 0.0005, 0.001 and 0.002 at seed 42, per graph and condition |
+| 2 | 13 to 20 | Final: seeds 2026 and 3407 at the rate with the best tuning validation NDCG@10 of their group |
 
-Within each graph, runs go all ratings then ratings 4 or more, and seeds 42, 2026, 3407.
+The selected tuning run is its group's seed 42 run, so each group ends with three seeds.
+An exact tie keeps the earlier rate in the order 0.0005, 0.001, 0.002. A final run cannot be
+bundled until its group's three tuning runs are collected.
+
+| Graph | Model label in MLflow |
+|---|---|
+| `kg_v3`: the v3 graph of record without series and accessory links | KG + GNN |
+| `no_metadata`: purchase links only | KG + GNN no facts |
+
+Within batch 1, runs go `kg_v3` then `no_metadata`, all ratings then ratings 4 or more, and
+the three rates in order. Batch 2 goes in the same graph and condition order, seeds 2026
+then 3407.
+
+**Decision, 2026-11-28.** The agent first proposed 0.0005 for all 12 runs with no tuning,
+reusing the v2.2.0 choice. That broke the agreed tuning rule, and the agent said so. The
+user chose to follow the rule ("Let follow your recommendation"). Draft 6 counted step 4
+as 12 runs and about 6.5 GPU-hours. Tuning makes it 20 runs and about 12.4 GPU-hours.
 
 ## Two gaps this closes
 
@@ -46,7 +63,7 @@ record?", then "do so"). `graph_check_run.selected_record` keeps, from the selec
 Each run also saves its selected model, so every number can be checked again on CPU
 (`graph_check_run.rescore`). The result file grows from about 2 MB to about 25 MB (a guess
 from a KG-only part file with the same lists, 22 MB). That is under the collector's 64 MB limit.
-Collecting the 12 results then needs no separate CPU step.
+Collecting the 20 results then needs no separate CPU step.
 
 ## The Kaggle adapter
 
@@ -59,33 +76,41 @@ writer, result checks and collection.
   refused. On the real data, the built graph has the manifest's counts for every kept link
   type and none for series or accessory, in both conditions. That check was run on CPU
   and built the graph only, with no training.
-- **Every run is a final run** (`stage: final`), as the MLflow profile
-  `kg-gnn-v3-training-v1` expects. Each run records every score (see above) and saves its
-  selected model, so every number can be re-scored on CPU (`graph_check_run.rescore`).
+- **Stages.** Seed 42 runs are `stage: tuning` and seeds 2026 and 3407 are `stage: final`,
+  as the MLflow profile `kg-gnn-v3-training-v1` expects. Each run records every score (see
+  above) and saves its selected model, so every number can be re-scored on CPU
+  (`graph_check_run.rescore`).
 - **Bookings.** `kg_v3` runs book 10,800 s, so a 100-epoch run fits. `no_metadata` runs
   book 7,470 s. A run still queued after 30 minutes is given up (`docs/kaggle-stuck-queue.md`).
-- **Approval** is one user approval bound to the plan digest, the source bundle, both
-  datasets, the graph manifest and the cap.
+- **Approval** is one user approval per batch, bound to the batch number, the plan digest,
+  the source bundle, both datasets, the graph manifest and the batch cap. A batch 1
+  approval cannot launch a batch 2 run.
+- **Ledger** in `data/reports/kg-gnn-v3-training-v1/runs/`, counted per batch. A run books
+  its full booking until collected, then counts its runner time plus 300 s overhead.
 
-## Open choices for the user
+## Cost and caps
 
-These are agent recommendations, not agreed.
+These are agent recommendations, not yet agreed. They copy the v2.2.0 no-matrices
+campaign, the same design on a graph of about the same size.
 
-- **Learning rate 0.0005 for all 12 runs.** Step 4 has no tuning round. v2.2.0 tuned the
-  same design over 0.0005, 0.001 and 0.002 and picked 0.0005 in all four graph and
-  condition groups (`data/reports/nomatrix-training-v1/runs/`, runs 1 to 12). The rate sits
-  at the low edge of the grid, so a lower rate was never tried.
-- **Cap 43,200 s (12 GPU-hours).** Measured v2.2.0 times at 0.0005 were about 3,600 s for an
-  extended-graph run and 1,260 s for a no-facts run. The v3 graph is about the same size
-  as the extended graph (a guess that it trains at the same speed). The estimate is about
-  6 × 3,600 + 6 × 1,260 + 12 × 300 s overhead ≈ 32,800 s, or about 9 GPU-hours. That is above
-  the 6.5 GPU-hours in Draft 6. The cap leaves room for the last full booking.
+| | Batch 1 (tuning) | Batch 2 (final) |
+|---|---|---|
+| v2.2.0 measured use | 23,113 s | 21,597 s |
+| Cap | 64,800 s (18 h) | 36,000 s (10 h) |
+
+The estimate is about 44,700 s, or 12.4 GPU-hours, for both batches. That assumes the v3
+graph trains as fast as the extended graph, which is not measured. The batch 1 cap covers
+two runs in flight at their full 10,800 s booking. It is also the worst case if every run
+reaches 100 epochs. A weekly Kaggle quota may not hold both batches, so batch 2 can wait
+for the next week.
 
 ## Before a launch
 
-1. The user agrees the learning rate and the cap, and approves step 4.
+1. The user agrees the caps and approves batch 1.
 2. `amazon4u_kg_gnn_v3 graph-upload-dir`, then `amazon4u_profile create-dataset` creates
    the private graph dataset. That is a Kaggle action and needs the same approval.
-3. One bundle and launch per run, each with the approval file.
+3. One bundle and launch per run, each with the batch 1 approval file.
+4. After all 12 tuning runs are collected, the user approves batch 2. Its runs then bundle
+   at their group's selected rate.
 
 Tests: `tests/test_kg_gnn_v3_runner.py` and `tests/test_amazon4u_kg_gnn_v3.py`.
