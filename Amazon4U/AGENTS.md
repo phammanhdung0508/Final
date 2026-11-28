@@ -36,11 +36,13 @@ Keep this section short and edit it in place. Record phase results in
 - v3 plan progress: the round 8 graph is built and SHACL-checked
   (`docs/kg-v3-graph-build.md`). Step 3, the new KG-only, is done (`docs/kg-only-ppr.md`):
   series and accessory links are dropped, and the KG-only of record scores validation
-  NDCG@10 0.0326 (all ratings) and 0.0330 (ratings 4 or more). Step 4, KG + GNN training,
-  is not approved.
+  NDCG@10 0.0326 (all ratings) and 0.0330 (ratings 4 or more). The v2.2.0 LightGCN
+  validation runs are reused under v3: all six reproduce exactly on CPU
+  (`docs/lightgcn-reuse-check.md`, mean NDCG@10 0.0313 and 0.0317). Step 4, KG + GNN
+  training, is not approved.
 - Accepted in main, `task_only`: evaluator and I1 reference components, LightGCN and
   heterogeneous encoder references, differentiable CPU models, D1, D2, D3, H-REF and
-  O-OFFLINE. The main suite has 957 tests. Full 5-core `last_out` splits and Parquet
+  O-OFFLINE. The main suite has 961 tests. Full 5-core `last_out` splits and Parquet
   metadata are downloaded and the all-rating training KGs are built and validated.
 - GPU-READY accepted by the user on 2026-10-25 (`docs/gpu-ready-traceability.md`).
   Musical_Instruments profiling run 1 completed; its report was accepted on 2026-10-25
