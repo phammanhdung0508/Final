@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { blank, request } from '../api';
-import type { Store } from '../api';
+import type { Guitar, Store } from '../api';
+import { GuitarCard } from '../components/GuitarCard';
+import { RecommendedRow } from './RecommendedRow';
 
 type HomeCategory = Readonly<{ label: string; category: string; photoId: string; alt: string }>;
 
@@ -34,6 +36,14 @@ export function StorefrontHome({ store }: { store: Store }) {
     request<Record<string, string | null>>(`/api/photo-links?${photoQuery}`)
       .then(links => { if (active) setPhotos(links); })
       .catch(() => { if (active) setPhotos({}); });
+    return () => { active = false; };
+  }, []);
+  const [popular, setPopular] = useState<Guitar[]>();
+  useEffect(() => {
+    let active = true;
+    request<{ items: Guitar[] }>('/api/catalog')
+      .then(value => { if (active) setPopular(value.items.slice(0, 4)); })
+      .catch(() => { if (active) setPopular([]); });
     return () => { active = false; };
   }, []);
   const photo = (id: string) => photos ? photos[id] ?? null : undefined;
@@ -70,6 +80,14 @@ export function StorefrontHome({ store }: { store: Store }) {
         </div>
       </div>
     </section>
+    <div className="storefront-wrap storefront-picks">
+      <RecommendedRow store={store} />
+      {popular && popular.length > 0 && <section aria-labelledby="storefront-popular">
+        <h2 className="section-title" id="storefront-popular">Most popular electric guitars</h2>
+        <p className="small">Recommended: the Popularity order, the same for every shopper.</p>
+        <div className="grid grid-four">{popular.map(item => <GuitarCard key={item.parent_asin} item={item} store={store} variant="tile" />)}</div>
+      </section>}
+    </div>
     <section className="storefront-wrap storefront-categories" aria-labelledby="storefront-categories">
       <h2 id="storefront-categories" tabIndex={-1}>Shop by category</h2>
       <div className="storefront-shelf">

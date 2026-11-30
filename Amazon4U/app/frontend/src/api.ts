@@ -1,3 +1,4 @@
+import type { Account } from './account';
 export type Filters = {
   budget: number | null; hand: string; brand: string; amp: boolean; cable: boolean;
   sound: string; goal: string; model: string; context: string | null;
@@ -30,6 +31,7 @@ export type Address = { filters: Filters; view: string; ids: string[]; product: 
 
 export type Store = {
   state: Address;
+  account: Account;
   go: (view: string, patch?: Partial<Address>) => void;
   select: (asin: string) => void;
   productPage: (item: Guitar, review?: number) => void;

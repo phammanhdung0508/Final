@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { address, money, navigate, request } from './api';
 import type { Address, Cart as CartData, Compare as CompareData, Guitar, Interpreted, Results, Store } from './api';
+import { useAccount } from './account';
+import { AccountMenu } from './components/AccountMenu';
 import { CartIcon } from './components/parts';
 import { Assistant } from './components/Assistant';
+import { Account } from './views/Account';
 import { ArchivedListing, Browse } from './views/Browse';
 import { Cart } from './views/Cart';
 import { Compare } from './views/Compare';
@@ -34,6 +37,7 @@ export function App() {
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [beforeCompare, setBeforeCompare] = useState<Address>();
+  const account = useAccount();
   const refreshCart = () => request<CartData>('/api/cart').then(setCart);
   useEffect(() => {
     const onPop = () => {
@@ -103,7 +107,7 @@ export function App() {
     setChoices([]);
     go('shortlist', { filters: { ...draft, budget: amount }, ids: [] });
   }
-  const store: Store = { state, go, select, productPage, add: item => quantity(item, 1, true) };
+  const store: Store = { state, account, go, select, productPage, add: item => quantity(item, 1, true) };
   const step = steps.findIndex(([view]) => view === state.view);
   const cartCount = cart.items.reduce((n, i) => n + (i.quantity || 0), 0);
   const compareBar = <div className={`compare-bar${state.ids.length < 2 ? ' compare-bar-waiting' : ''}`}>
@@ -126,6 +130,7 @@ export function App() {
         <button aria-current={state.view === 'browse' ? 'page' : undefined} onClick={() => go('browse')}>Browse</button>
         <button aria-current={step >= 0 ? 'page' : undefined} onClick={() => go('needs')}>Help me choose</button>
         <button aria-current={state.view === 'cart' ? 'page' : undefined} onClick={() => go('cart')}><CartIcon />Cart ({cartCount})</button>
+        <AccountMenu account={account} active={state.view === 'account'} open={() => go('account')} />
       </nav>
     </header>
     {step >= 0 && <div className="steps"><div className="steps-inner">
@@ -148,9 +153,10 @@ export function App() {
           onlyDifferences={onlyDifferences} setOnlyDifferences={setOnlyDifferences} />}</>}
       {state.view === 'product' && product && product.parent_asin === state.product && !loading
         && <Product store={store} product={product} />}
+      {state.view === 'account' && <Account store={store} />}
       {state.view === 'cart' && <Cart cart={cart} quantity={quantity} />}
       {state.view === 'listing' && (state.product ? <ArchivedListing store={store} id={state.product} /> : <p>No listing selected.</p>)}
-      {!['needs', 'shortlist', 'compare', 'product', 'listing', 'cart'].includes(state.view)
+      {!['needs', 'shortlist', 'compare', 'product', 'listing', 'cart', 'account'].includes(state.view)
         && <Browse store={store} showIntro={!showStorefrontHome} />}
       <details className="catalog-notes">
         <summary>About this catalog</summary>

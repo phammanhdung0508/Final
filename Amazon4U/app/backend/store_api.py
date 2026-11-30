@@ -27,6 +27,7 @@ from .store_rules import (AMP, CABLE, RANK_COLUMNS, Filters, RankRow, comparison
 
 APP = Path(__file__).resolve().parents[1]
 TTL = 7 * 86400
+HISTORY_NOTE = 'Purchase history from the Amazon4U training data. Validation and test data are never shown.'
 STATE = '''
 PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, created INTEGER NOT NULL,
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS cart_actions (session_id TEXT NOT NULL REFERENCES ses
 CREATE TABLE IF NOT EXISTS chat_turns (id INTEGER PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS chat_turns_session ON chat_turns(session_id,id);
+CREATE TABLE IF NOT EXISTS signed_in (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE);
 '''
 
 
@@ -131,7 +133,8 @@ def product_card(db, asin, filters, topics=()):
 
 def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos: Path | None = None,
                *, archive: Path | None = None, archive_details: Path | None = None, photo_index: Path | None = None,
-               gallery_index: Path | None = None, assistant_enabled: bool = False, assistant_provider: AssistantProvider | None = None):
+               gallery_index: Path | None = None, assistant_enabled: bool = False, assistant_provider: AssistantProvider | None = None,
+               demo_shopper: Path | None = None):
     if not catalog.is_file():
         raise FileNotFoundError(f'Prepare the P1 catalog first: {catalog}')
     if archive is not None and not archive.is_file():
@@ -160,6 +163,13 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
     with closing(sqlite3.connect(state)) as db:
         db.executescript(STATE)
     eligible_ids = {row.parent_asin for row in ranks if row.eligible and row.hand}
+    shopper = json.loads(demo_shopper.read_text()) if demo_shopper is not None else None
+    if shopper is not None:
+        unknown = [asin for asin in shopper['recommended'] if asin not in eligible_ids]
+        if unknown:
+            raise ValueError(f'Demo shopper recommends guitars outside the guided store: {unknown}')
+        shopper['history'].sort(key=lambda item: item['date'], reverse=True)
+    history_ids = {item['parent_asin'] for item in shopper['history']} if shopper is not None else set()
     photo_root = photos.resolve() if photos is not None else None
 
     def local_photo(asin):
@@ -199,7 +209,7 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
     @api.get('/api/photos/{asin}')
     def photo(asin: str):
         path = local_photo(asin)
-        if path is None or not has_listing(asin):
+        if path is None or not (has_listing(asin) or asin in history_ids):
             raise HTTPException(404, 'No local listing photo')
         return FileResponse(path, media_type='image/jpeg')
 
@@ -236,6 +246,37 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
                 return []
             row = db.execute('SELECT words FROM search_contexts WHERE session_id=? AND context_id=?', (sid,context_id)).fetchone()
             return json.loads(row[0]) if row else []
+
+    @api.post('/api/account/sign-in')
+    def sign_in(response: Response, fretline: str | None = Cookie(None)):
+        if shopper is None:
+            raise HTTPException(404, 'No demo shopper in this demo')
+        with open_state() as db, db:
+            sid = ensure_session(db, fretline, response)
+            db.execute('INSERT OR IGNORE INTO signed_in VALUES (?)', (sid,))
+        return {'signedIn': True}
+
+    @api.post('/api/account/sign-out')
+    def sign_out(response: Response, fretline: str | None = Cookie(None)):
+        with open_state() as db, db:
+            if read_session(db, fretline, int(time.time()), response):
+                db.execute('DELETE FROM signed_in WHERE session_id=?', (fretline,))
+        return {'signedIn': False}
+
+    @api.get('/api/account')
+    def account(response: Response, fretline: str | None = Cookie(None)):
+        if shopper is None:
+            return {'available': False}
+        with open_state() as db, db:
+            active = read_session(db, fretline, int(time.time()), response)
+            on = active and db.execute('SELECT 1 FROM signed_in WHERE session_id=?', (fretline,)).fetchone() is not None
+        if not on:
+            return {'signedIn': False}
+        with open_catalog() as db:
+            recommended = [card(db, asin, Filters()) for asin in shopper['recommended'][:4]]
+        history = [dict(item, photo=photo_url(item['parent_asin'])) for item in shopper['history']]
+        return {'signedIn': True, 'label': shopper['label'], 'history': history, 'recommended': recommended,
+                'model': shopper['model'], 'note': HISTORY_NOTE}
 
     @api.get('/api/catalog')
     def browse(response: Response, fretline: str | None = Cookie(None), summary: bool = False):
@@ -464,10 +505,12 @@ def assistant_evidence(db, item, topic):
 def demo():
     archive_details = Path(os.environ.get('FRETLINE_ARCHIVE_DETAILS', APP/'data/archive-specs-v1.sqlite'))
     gallery_index = APP/'data/archive-photo-gallery-v1.sqlite'
+    shopper = APP/'data/demo-shopper-v1.json'
     return create_app(Path(os.environ.get('FRETLINE_CATALOG', APP/'data/fretline-p1-v6.sqlite')),
                       Path(os.environ.get('FRETLINE_STATE', APP/'data/session.sqlite')), APP/'frontend/dist', APP/'data/photos',
                       archive=Path(os.environ.get('FRETLINE_ARCHIVE', APP/'data/catalog-musical-instruments-v2.sqlite')),
                       archive_details=archive_details if archive_details.is_file() else None,
                       photo_index=APP/'data/photos/archive-photo-queue.sqlite' if os.environ.get('FRETLINE_PHOTOS') == 'direct' else None,
                       gallery_index=gallery_index if gallery_index.is_file() else None,
-                      assistant_enabled=os.environ.get('FRETLINE_ASSISTANT') == 'local')
+                      assistant_enabled=os.environ.get('FRETLINE_ASSISTANT') == 'local',
+                      demo_shopper=shopper if shopper.is_file() else None)

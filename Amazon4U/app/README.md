@@ -160,3 +160,9 @@ The second command rejects incomplete labels and reports differences by review I
 P1 and P2 use one process and SQLite. They do not require Redis or Docker Compose. Pydantic AI is installed without a provider extra and stays unused in P1 and P2.
 
 The canonical `Amazon4U/PRODUCT.md` and `Amazon4U/docs/help-me-choose-build-plan.md` live in the main checkout. Review the design and get implementation approval before adding application code.
+
+## Demo shopper login
+
+The top bar has **Sign in as demo shopper**. When signed in, the Account page shows the shopper's 22 past purchases from the Amazon4U training split, and the home page and Account page show **Recommended for you**. Those four guitars come from the saved step 4 KG + GNN model (run 1), scored offline. The app never runs the model. Guests see only **Most popular electric guitars**, the Popularity order, and the archive browser is labelled as not ranked.
+
+The shopper is fixed by rule before any score is read: the training shopper with the most training interactions on the 159 confirmed guitars, ties by `user_id`. To rebuild `data/demo-shopper-v1.json`, run `../data/reports/fretline-demo-shopper-v1/score_demo.py` from `Amazon4U/`, then `backend.export_demo_shopper` (usage is in its docstring). Validation and test data are never read. Without the file, the sign-in button is hidden.

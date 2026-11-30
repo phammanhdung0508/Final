@@ -88,7 +88,7 @@ async function openGuitarFromCatalog(page, id) {
 
 test('browses the full music catalog by category and opens a non-guitar search result', async ({ page }) => {
   await page.goto(root);
-  const cards = page.locator('article[data-asin]');
+  const cards = page.locator('section[aria-labelledby="catalog-results"] article[data-asin]');
   const pagination = page.getByRole('navigation',{name:'Catalog pages'});
   await expect(page.getByRole('heading',{name:'Musical instruments'})).toBeVisible();
   await expect(page.getByText('213,593 listings')).toBeVisible();

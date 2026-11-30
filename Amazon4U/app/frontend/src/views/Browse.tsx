@@ -49,7 +49,7 @@ export function Browse({ store, showIntro }: { store: Store; showIntro: boolean 
     <section aria-labelledby="catalog-results">
       <div className="catalog-controls">
         <div>
-          <h2 id="catalog-results" tabIndex={-1}>{q ? `Search results for "${q}"` : 'Browse listings'}</h2>
+          <h2 id="catalog-results" tabIndex={-1}>{q ? `Search results for "${q}"` : 'Browse listings · not ranked, sorted by listing ID'}</h2>
           {data && <p className="small" role="status">{formatter.format(data.total)} {data.total === 1 ? 'listing' : 'listings'}</p>}
         </div>
         <div className="catalog-category">
