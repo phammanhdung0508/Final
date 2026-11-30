@@ -208,7 +208,7 @@ The user approved the rules on 2026-11-30 ("lgtm") with two changes: drop the "M
 
 ### 10. Media, phone and Saved (agreed)
 
-- Listing photos are for the local class demo only. P1 copies the photos of every eligible guitar into a local folder once, after approval for the download. The running app makes no request to Amazon. A guitar without a photo shows "No photo in the listing". Label: "Photo from the 2023 listing".
+- Listing photos are for the local class demo only. Changed 2026-12-01: all 159 guitars have local photos. The user also added an opt-in direct mode (`FRETLINE_PHOTOS=direct`), which loads archived photo URLs from Amazon's image CDN for the full archive, and stopped the full-archive download after about 9,800 photos. The default demo stays local only. P1 copies the photos of every eligible guitar into a local folder once, after approval for the download. The running app makes no request to Amazon. A guitar without a photo shows "No photo in the listing". Label: "Photo from the 2023 listing".
 - No video in v1. The product page shows "No video for this guitar".
 - Desktop only. Phone is future work.
 - The Saved guitars board stays in Penpot. v1 hides the ♡ Save button.
@@ -379,7 +379,7 @@ Use the existing catalog, review archive, and v3 graph. Keep retrieval separate 
 
 **Build status (2026-11-30).** P1 and P2 are built in `../app/` and merged into master (merge commit `3cb4eb8`). The store runs on `app/data/fretline-p1-v5.sqlite`, built from the confirmed catalog list v3. `make test` passes 42 Python and 7 browser tests. Differences from this plan:
 
-- **Photos** show placeholders, because the photo download is not approved yet.
+- **Photos** are supplied locally in the application worktree for all 144 guitars available in the demo catalog (`fretline-p1-v6.sqlite`). There is one archived listing photo per guitar; the local app makes no Amazon image requests.
 - **Pros and cons** are removed from v1. Keyword matching missed about two-thirds of them in a blind check on 100 reviews (rule 4).
 - **The assistant** stays off in the default store. The local P3 increment is available in the application worktree.
 - **shadcn/ui** is installed but not used. The storefront uses plain CSS that follows the Penpot design.
@@ -419,14 +419,29 @@ P3 has started in the application worktree. P4 has not started.
 
 ### P3. Add the language layer
 
+**Review and fixes (2026-12-01).** An independent review found no breach of the assistant rules: it does not rank, does not change the cart without a click, does not invent facts, and refuses stale shortlists. Fixed after the review:
+- Naming a guitar by any word only it has ("the LyxPro").
+- "A first guitar" read as a goal, not a position.
+- Wishes such as "I want a left-handed one".
+- Positions beyond the page ("fifth").
+- Chat on archive listing pages.
+- "Compare my selected guitars" outside the shortlist.
+- Positions counted only over the numbered within-budget cards.
+- The compare reply reads "I opened Compare with these N guitars".
+- Archive search uses at most 8 words.
+
+**Labels changed in the redesign.** The user's storefront redesign renamed some labels, and the app uses the new wording: "Setup total" (was "Total to start playing"), "Ranked by review count in the training data" (was "Order: most reviewed…"), and "No photo". The amp and cable note now reads "Setup totals add a demo amp or cable if the listing doesn't confirm one is included."
+
+**Known behaviour.** An assistant evidence answer quotes the newest review that mentions the topic, whatever its stars. A beginner question can quote a 2-star review. Shortlist cards quote only 4 to 5 star reviews.
+
 **Local first increment.** The operator approved starting P3 with catalog facts and reviews. `make demo-assistant` enables a fixed-pattern local adapter in the worktree. The default `make demo` stays offline. The local adapter links listing and review evidence, proposes filter and cart changes, opens Compare with Undo, and restores saved turns from SQLite without rerunning them. This is not a live-model implementation. GraphRAG, external providers, and outbound data remain separate decisions.
 
-- [ ] Optionally let a language model propose tags for the needs text box. FastAPI checks each tag against the word list and shows every added or removed tag. The model cannot remove a tag the buyer set (rule 5).
-- [ ] Add one optional chat panel. Use the typed tools in rule 8 with Pydantic AI if the chosen provider supports them. `propose_filter_change` returns a patch for the existing filters. `compare_products` opens Compare with validated product IDs and offers Undo. `get_product_evidence` returns a source or an explicit unknown. `propose_add_to_cart` shows a button and never adds by itself.
-- [ ] Wire `get_product_evidence` to listing facts and review excerpts. If the user decides GraphRAG is in (decision checklist, section 4), add the bounded `get_product_relationship` lookup against the existing graph for comparison with the catalog-only baseline. Test a supported path, a redundant brand match, and the unverified string-fit example.
-- [ ] Keep FastAPI in charge of validation and tool permissions. The model cannot run arbitrary SQL, choose ranking order, change the cart without the buyer's click, or access other sessions. Treat listing and review text as data, not instructions. Return product cards and evidence links from backend records, not links invented by the model.
-- [ ] Bound tool calls and request time. If the model times out, preserve the page state and leave the normal controls usable. Keep secrets on the server. Record tool outcomes and failure categories without retaining raw shopper text by default.
-- [ ] Evidence. Test contracts without live model calls. With approval, replay real-model conversations for budget changes, stale lists, ambiguous requests, missing specs, review text that tries to steer the agent, and provider failure. A request to compare must never change the cart. An answer not in the data must say so (rule 6). Using call counters, search and send a chat message, then open a guitar, go back, reload, and reopen chat. The shortlist and comparison must come back from the address, and the conversation from the session, with zero additional LLM calls. Verify separately that a filter change reranks and a new message calls the LLM.
+- [ ] Optionally let a language model propose tags for the needs text box. FastAPI checks each tag against the word list and shows every added or removed tag. The model cannot remove a tag the buyer set (rule 5). Not done: the needs box uses the local word list only.
+- [x] Add one optional chat panel. Use the typed tools in rule 8 with Pydantic AI if the chosen provider supports them. `propose_filter_change` returns a patch for the existing filters. `compare_products` opens Compare with validated product IDs and offers Undo. `get_product_evidence` returns a source or an explicit unknown. `propose_add_to_cart` shows a button and never adds by itself. Done with the local adapter (`shop_assistant.py`) behind an `AssistantProvider` interface. No provider is connected.
+- [x] Wire `get_product_evidence` to listing facts and review excerpts. If the user decides GraphRAG is in (decision checklist, section 4), add the bounded `get_product_relationship` lookup against the existing graph for comparison with the catalog-only baseline. Test a supported path, a redundant brand match, and the unverified string-fit example. Done for listing facts and review sentences. GraphRAG is not in.
+- [x] Keep FastAPI in charge of validation and tool permissions. The model cannot run arbitrary SQL, choose ranking order, change the cart without the buyer's click, or access other sessions. Treat listing and review text as data, not instructions. Return product cards and evidence links from backend records, not links invented by the model.
+- [ ] Bound tool calls and request time. If the model times out, preserve the page state and leave the normal controls usable. Keep secrets on the server. Record tool outcomes and failure categories without retaining raw shopper text by default. Waits for a real provider. The local adapter makes no network calls.
+- [ ] Evidence. Test contracts without live model calls. With approval, replay real-model conversations for budget changes, stale lists, ambiguous requests, missing specs, review text that tries to steer the agent, and provider failure. A request to compare must never change the cart. An answer not in the data must say so (rule 6). Using call counters, search and send a chat message, then open a guitar, go back, reload, and reopen chat. The shortlist and comparison must come back from the address, and the conversation from the session, with zero additional LLM calls. Verify separately that a filter change reranks and a new message calls the LLM. Contract tests without live calls are done (71 Python and 15 browser tests). Live-model replays wait for provider approval.
 
 ### P4. Decide whether chat improves shopping
 
