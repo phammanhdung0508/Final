@@ -80,14 +80,33 @@ def failed_filters(row, filters):
     ) if failed)
 
 
+def popularity_key(row):
+    return (-row.popularity_count, row.parent_asin)
+
+
+def retrieve(rows):
+    return [row for row in rows if row.eligible and row.hand]
+
+
+def filter_candidates(candidates, filters):
+    checked = [(row, failed_filters(row, filters)) for row in candidates]
+    return [row for row, failed in checked if not failed], [(row, failed[0]) for row, failed in checked if len(failed) == 1]
+
+
+def rank(rows):
+    return sorted(rows, key=popularity_key)
+
+
+def rerank(ranked, budget):
+    within = [row for row in ranked if budget is None or row.setup_total <= budget]
+    over = sorted((row for row in ranked if budget is not None and row.setup_total > budget), key=lambda row: row.setup_total)
+    return within, over
+
+
 def shortlist(rows, filters):
-    candidates = [(row, failed_filters(row, filters)) for row in rows if row.eligible and row.hand]
-    matches = [row for row, failed in candidates if not failed]
-    popularity = lambda row: (-row.popularity_count, row.parent_asin)
-    within = sorted((row for row in matches if filters.budget is None or row.setup_total <= filters.budget), key=popularity)
-    over = sorted((row for row in matches if filters.budget is not None and row.setup_total > filters.budget),
-                  key=lambda row: (row.setup_total, *popularity(row)))
-    near = sorted(((row, failed[0]) for row, failed in candidates if len(failed) == 1), key=lambda pair: popularity(pair[0]))
+    matches, near = filter_candidates(retrieve(rows), filters)
+    within, over = rerank(rank(matches), filters.budget)
+    near = sorted(near, key=lambda pair: popularity_key(pair[0]))
     count_by_filter = [(key, sum(failed == key for _, failed in near)) for key in ('hand', 'brand', 'amp', 'cable')]
     return {'ids': [row.parent_asin for row in (within + over)[:4]], 'matched': len(matches),
             'within': len(within), 'eligibleIds': [row.parent_asin for row in within + over],

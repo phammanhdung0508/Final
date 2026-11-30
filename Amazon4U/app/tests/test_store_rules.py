@@ -1,6 +1,7 @@
 import pytest
 
-from backend.store_rules import Filters, RankRow, interpret, pickup_class, quote_matches, short_name, shortlist, setup_total
+from backend.store_rules import (Filters, RankRow, filter_candidates, interpret, pickup_class, quote_matches, rank, rerank,
+                                 retrieve, short_name, shortlist, setup_total)
 
 
 def test_budget_and_order():
@@ -65,3 +66,17 @@ def test_short_name_fallback_keeps_brand_and_model():
     assert short_name('Monoprice Cali Classic Electric Guitar - White, 6 Strings', 'Monoprice') == 'Monoprice Cali Classic'
     assert short_name('Squier by Fender Affinity Stratocaster Beginner Electric Guitar - Maple', 'Squier') == 'Squier Affinity Stratocaster'
     assert short_name('Electric Guitar 39 Inch Kit', 'Donner').startswith('Donner')
+
+
+def test_each_stage_does_one_job():
+    rows = [RankRow('A', 9, True, 30000, 'right', 'Squier', False, False),
+            RankRow('B', 5, True, 20000, 'right', 'Squier', False, False),
+            RankRow('C', 7, True, 26000, 'left', 'Squier', False, False),
+            RankRow('D', 99, False, 1, 'right', 'Squier', False, False)]
+    candidates = retrieve(rows)
+    assert [row.parent_asin for row in candidates] == ['A', 'B', 'C']
+    matches, near = filter_candidates(candidates, Filters())
+    assert [row.parent_asin for row in matches] == ['A', 'B'] and [(row.parent_asin, why) for row, why in near] == [('C', 'hand')]
+    assert [row.parent_asin for row in rank(matches)] == ['A', 'B']
+    within, over = rerank(rank(matches + [rows[2]]), 25000)
+    assert [row.parent_asin for row in within] == ['B'] and [row.parent_asin for row in over] == ['C', 'A']
