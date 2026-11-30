@@ -8,7 +8,7 @@ function Facts({ item, store, showBudget }: { item: Guitar; store: Store; showBu
   const budget = store.state.filters.budget;
   return <>
     {item.fails && <p className="warning">Does not match: {label[item.fails]}</p>}
-    <p className="total"><strong>Total to start playing: {money(item.setup_total)}</strong>
+    <p className="total"><strong>Setup total: {money(item.setup_total)}</strong>
       {showBudget && budget !== null && <span className={withinBudget(item, budget) ? 'ok' : 'warning'}>
         {' · '}{withinBudget(item, budget) ? `Within ${money(budget)}` : `Over by ${money(item.setup_total - budget)}`}</span>}</p>
     <p>Sound: {item.sound_line}</p>
@@ -20,7 +20,7 @@ function Facts({ item, store, showBudget }: { item: Guitar; store: Store; showBu
 export function GuitarCard({ item, store, variant, rank, showBudget = false }:
   { item: Guitar; store: Store; variant: Variant; rank?: number; showBudget?: boolean }) {
   const name = <h3><button className="link" onClick={() => store.productPage(item)}>{item.name}</button></h3>;
-  const price = <p className="price">{money(item.price)}<small> 2023 listing price</small></p>;
+  const price = <p className="price">{money(item.price)}</p>;
   const actions = <div className="actions"><CompareToggle item={item} store={store} /><AddToCart item={item} store={store} /></div>;
   if (variant === 'tile') {
     return <article className="card tile" data-asin={item.parent_asin}>
@@ -34,7 +34,7 @@ export function GuitarCard({ item, store, variant, rank, showBudget = false }:
       <div className="body">
         <span className="rank">{rank}</span>{name}{price}{actions}
       </div>
-      <div className="note-tag"><h4>Fit at a glance</h4>
+      <div className="note-tag"><h4>Price and sound</h4>
         <Facts item={item} store={store} showBudget={showBudget} />
       </div>
     </article>;

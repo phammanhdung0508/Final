@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Guitar, Store } from '../api';
 
 export function CartIcon() {
@@ -7,18 +8,18 @@ export function CartIcon() {
   </svg>;
 }
 
-export function Photo({ item, size }: { item: Guitar; size: 'large' | 'medium' | 'small' }) {
-  if (!item.photo) return <div className={`photo photo-${size}`}>No photo available in this demo</div>;
+export function Photo({ item, size }: { item: Pick<Guitar, 'name' | 'photo'>; size: 'large' | 'medium' | 'small' }) {
+  const [failed, setFailed] = useState<string>();
+  if (!item.photo || item.photo === failed) return <div className={`photo photo-${size}`}>No photo</div>;
   return <figure className={`listing-photo photo-${size}`}>
-    <img src={item.photo} alt={item.name} loading="lazy" />
-    <figcaption>Photo from the 2023 listing</figcaption>
+    <img src={item.photo} alt={item.name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(item.photo ?? undefined)} />
   </figure>;
 }
 
 export function SpecValue({ item, name }: { item: Guitar; name: string }) {
   const fact = item.specEvidence[name];
   if (!fact || fact.status === 'not_listed') return <>Not listed</>;
-  return <>{String(fact.value)} <small>({fact.source})</small>
+  return <>{String(fact.value)}
     {fact.status === 'conflict' && <small className="warning">
       {' '}Conflicting brand: {fact.filterValue} ({fact.filterSource}). Filters use {fact.filterValue}.</small>}</>;
 }
