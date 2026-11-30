@@ -7,6 +7,11 @@ conditions (all ratings, and ratings of 4 or more).
 
 Docs are listed by topic in the [docs index](docs/README.md).
 
+**Fretline** is the proposed electric-guitar demo store. Its "Help me choose" feature
+helps buyers filter guitars, compare them, and check the facts behind the shortlist.
+See the [product brief](PRODUCT.md) and the [application docs](docs/README.md#fretline-application).
+P1 (data) and P2 (the store without AI) are built in [`app/`](app/README.md), merged 2026-11-30. P3, the optional AI assistant, has not started.
+
 ## Research questions
 
 Status: agreed with the user on 2026-10-30, replacing the 2026-10-27 version. The questions

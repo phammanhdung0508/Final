@@ -30,6 +30,16 @@ File-name prefixes also group docs: `checkpoint-*`, `o-offline-*`, `training-har
   agreed training settings. Current.
 - [implementation-roadmap.md](implementation-roadmap.md): the order of project phases. Current.
 
+## Fretline application
+
+Start with the [product brief](../PRODUCT.md) and the [build plan](help-me-choose-build-plan.md). The plan's "Rules for v1" section wins where the Fretline docs differ.
+Review the [open decisions](help-me-choose-build-decisions.md) before starting implementation.
+
+- [Design history and Penpot decisions](help-me-choose-app-idea.md).
+- [Mermaid diagrams for the shopping flow and software architecture](help-me-choose-diagrams.md).
+- [Proposed model jobs for guests and known demo shoppers](help-me-choose-model-jobs-proposal.md). Superseded in part: v1 uses Popularity for guests only.
+- [AI decision flow and end-to-end walkthrough](help-me-choose-ai-decisions.md).
+
 ## Research and KG experiments
 
 | Doc | What it is | Status |
@@ -44,6 +54,8 @@ File-name prefixes also group docs: `checkpoint-*`, `o-offline-*`, `training-har
 | [kg-neo4j-retrieval-architecture-proposal.md](kg-neo4j-retrieval-architecture-proposal.md) | Neo4j retrieval proposal | user draft |
 | [kg-only-explorer.md](kg-only-explorer.md) | Retired KG-only educational demo | historical |
 | [model-explorer-app-idea.md](model-explorer-app-idea.md) | Idea: Neo4j explorer for every model's recommendations (not started) | current |
+| [help-me-choose-app-idea.md](help-me-choose-app-idea.md) | Design log for the "Help me choose" shopping app (P1 and P2 built in `app/`) | current |
+| [two-stage-kg-gnn-plan.md](two-stage-kg-gnn-plan.md) | Plan: two-stage KG-only and KG + GNN, both orders (validation diagnostic, not run) | proposed |
 
 ## Agreed rules (protocol)
 
