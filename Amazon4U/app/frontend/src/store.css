@@ -56,7 +56,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .icon { flex: none; }
 
 .top {
-  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(12rem, 31rem) minmax(max-content, 1fr);
+  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(12rem, 31rem) minmax(0, 1fr);
   align-items: center; gap: 1.25rem; padding: 1rem var(--wide-inset);
   background: var(--ink); color: var(--paper); --focus-ring: var(--amber);
 }
@@ -163,6 +163,12 @@ main { max-width: var(--shell); margin: 0 auto; padding: 1rem var(--gutter) 9rem
 }
 .results-header p { margin: 0; }
 .rows { display: grid; gap: .75rem; margin: 0 0 1.25rem; }
+.grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.history-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1.25rem; }
+.history-item { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 1rem; align-items: start;
+  background: var(--surface); border: 1px solid var(--edge); padding: .75rem; }
+.history-item h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.history-item p { margin: 0; font-size: .875rem; }
 .section-title + .rows { margin-top: .75rem; }
 .card.feature, .card.row { background: var(--surface); border: 1px solid var(--edge); padding: 1rem; }
 .card.feature {
@@ -379,6 +385,8 @@ textarea { display: block; width: 100%; resize: vertical; }
 .dialog-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 
 @media (max-width: 60rem) {
+  .grid-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-list { grid-template-columns: minmax(0, 1fr); }
   .steps-note { display: none; }
   .card.feature { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); }
   .card.feature .note-tag { grid-column: 2; }
@@ -491,6 +499,10 @@ textarea { display: block; width: 100%; resize: vertical; }
 
 .storefront-categories, .storefront-guide-grid { padding-block: clamp(2.5rem, 6vw, 5rem); }
 .storefront-home h2 { font: 700 clamp(2.1rem, 5vw, 4.5rem)/.97 var(--font-body); letter-spacing: -.065em; }
+.storefront-picks { padding-block: 3rem 1rem; }
+.storefront-picks section + section { margin-top: 2.5rem; }
+.storefront-home .storefront-picks h2 { font: 700 clamp(1.5rem, 2.4vw, 2rem)/1.15 var(--font-body); letter-spacing: -.02em; margin: 0 0 .35rem; }
+.storefront-picks .small { margin: 0 0 1rem; }
 .storefront-shelf {
   display: grid;
   grid-template-columns: minmax(0, 1.28fr) minmax(0, .93fr) minmax(0, .85fr) minmax(0, 1.05fr);

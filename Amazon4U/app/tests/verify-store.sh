@@ -40,6 +40,6 @@ run_browser() {
     FRETLINE_TEST_URL="$url" npm --prefix frontend run test:browser -- --output="$run/browser-$mode" "$@" | tee "$run/browser-$mode-tests.log"
     stop_server
 }
-run_browser off browser-smoke.spec.js store-flow.spec.js
+run_browser off browser-smoke.spec.js store-flow.spec.js account-flow.spec.js
 run_browser local assistant-flow.spec.js
 printf 'Verification logs and screenshots: %s\n' "$run"

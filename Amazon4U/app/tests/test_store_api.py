@@ -337,3 +337,55 @@ def test_archive_search_uses_at_most_eight_words():
     from backend.archive_catalog import MAX_SEARCH_WORDS, archive_filter
     clauses, args = archive_filter(' '.join(f'w{i}' for i in range(60)), '')
     assert MAX_SEARCH_WORDS == 8 and len([a for a in args if str(a).startswith('w')]) == 8
+
+
+SHOPPER = CATALOG.parent / 'demo-shopper-v1.json'
+
+
+def shopper_client(tmp_path, shopper=SHOPPER):
+    if not CATALOG.is_file():
+        pytest.skip('Prepare the local P1 catalog to run archive integration tests')
+    return TestClient(create_app(CATALOG, tmp_path / 'account.sqlite', demo_shopper=shopper))
+
+
+def test_demo_shopper_signs_in_per_session_and_shows_training_history(tmp_path):
+    with shopper_client(tmp_path) as client, TestClient(client.app) as other:
+        assert client.get('/api/account').json() == {'signedIn': False}
+        assert client.post('/api/account/sign-in').json() == {'signedIn': True}
+        account = client.get('/api/account').json()
+        dates = [item['date'] for item in account['history']]
+        assert len(dates) == 22 and dates == sorted(dates, reverse=True)
+        assert {'title', 'rating', 'date', 'photo'} <= account['history'][0].keys()
+        recommended = json.loads(SHOPPER.read_text())['recommended'][:4]
+        assert [item['parent_asin'] for item in account['recommended']] == recommended
+        assert account['label'] == 'Demo shopper' and 'never shown' in account['note']
+        assert other.get('/api/account').json() == {'signedIn': False}
+        assert client.post('/api/account/sign-out').json() == {'signedIn': False}
+        assert client.get('/api/account').json() == {'signedIn': False}
+
+
+def test_demo_shopper_absent_without_file_and_bad_recommendation_fails_startup(tmp_path):
+    with shopper_client(tmp_path, None) as client:
+        assert client.get('/api/account').json() == {'available': False}
+        assert client.post('/api/account/sign-in').status_code == 404
+    bad = json.loads(SHOPPER.read_text())
+    bad['recommended'][0] = 'B000000000'
+    bad_file = tmp_path / 'bad.json'
+    bad_file.write_text(json.dumps(bad))
+    with pytest.raises(ValueError, match='outside the guided store'):
+        shopper_client(tmp_path, bad_file)
+
+
+def test_history_photos_are_served_from_local_files_only(tmp_path):
+    shopper = json.loads(SHOPPER.read_text())
+    owned = shopper['history'][0]['parent_asin']
+    media = tmp_path / 'photos'
+    media.mkdir()
+    (media / f'{owned}.jpg').write_bytes(b'jpeg')
+    (media / 'B000000000.jpg').write_bytes(b'jpeg')
+    if not CATALOG.is_file():
+        pytest.skip('Prepare the local P1 catalog to run archive integration tests')
+    with TestClient(create_app(CATALOG, tmp_path / 's.sqlite', photos=media, demo_shopper=SHOPPER)) as client:
+        assert client.get(f'/api/photos/{owned}').status_code == 200
+        assert client.get('/api/photos/B000000000').status_code == 404
+        assert client.get('/api/photos/..%2F..%2Fx').status_code == 404
