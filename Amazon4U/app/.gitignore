@@ -1,0 +1,12 @@
+.env
+.env.*
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+playwright-report/
+test-results/
+.playwright/
+/data/*
+!/data/.gitkeep
