@@ -135,6 +135,8 @@ The user approved the rules on 2026-11-30 ("lgtm") with two changes: drop the "M
 
 ### 4. Compare text, pros and cons, quotes (agreed)
 
+**Pros and cons removed from v1 (user decision, 2026-11-30: "ok I thing remove pros and cons is fine").** A blind check on 100 new reviews found that keyword matching cannot support review counts. The keyword list was improved on 50 development reviews (`app/data/p1-review-v1`), then tested on 100 others (`app/data/p1-review-v2`). An agent that never saw the keyword list labelled the 100 reviews, and found 101 pros and cons. Keyword matching found 36 of them, and 3 of its 39 matches were not in the agent's labels. Most misses were wording the list could not predict, such as "constant going out tune", "buzzzzzes" and "arrived with a scratch". So a count like "Damage: 3 reviews" would usually be too low, and could make one guitar look safer than another for no real reason. Compare keeps one sourced quote per guitar. Two options were not taken: showing "at least N" counts, and having an AI tag every review, which would break the rule that the AI does not write pros and cons. The rest of rule 4 below is kept as the record of what was tried.
+
 **Scope update.** The operator approved deferring automated pros and cons counts from P1 and P2. Show sourced review quotes and full reviews instead. The 50-review agreement check below applies only before automated counts are reintroduced. It did not pass and no count is shown in this build.
 
 - **"In short"** fills a fixed template from the Compare rows. It is built locally, and no AI writes it. It uses the buyer's own budget number.
@@ -150,6 +152,7 @@ The user approved the rules on 2026-11-30 ("lgtm") with two changes: drop the "M
   - Show at most three pros and three cons, each with at least two mentions, largest count first. Ties go alphabetically by label.
   - Each count links to `GET /api/products/{id}/reviews?mention={entry}`.
   - Before P2, a person labels 50 sampled reviews by hand. The keyword file must agree with those labels, because a recount with the same code cannot catch its own mistakes.
+  - Changed 2026-11-30 by the user ("I think i will go with option 1"), because hand-labelling is too slow: an agent that never sees the keyword files labels 100 reviews (50 with 4 to 5 stars, 50 with 1 to 3 stars). The agent then compares those labels with the keyword matches. The user reads only the reviews where they disagree and decides each one. The keyword list was tuned on a separate 50 reviews (`app/data/p1-review-v1`), and the check uses new ones (`app/data/p1-review-v2`). Proposed bar for showing pros and cons: the list catches at least 8 of every 10 decided labels, and fewer than 2 of every 10 of its own labels are wrong. Labels with fewer than 3 examples are left out.
 - **Quotes.** For each guitar, pick one sentence from a 4 to 5 star review. Try the buyer's "You said" words first, then the goal topic words ("beginner", "first guitar", "kid"). If neither matches, show no quote.
   - Words match case-insensitively as whole words. A number matches only as an age, such as "12-year-old", "12 year old" or "age 12". A bare "12" matched "12 fret" in the data check, so it is not enough. For the demo sentence no review of the four shortlisted guitars mentions an age, so only the "rock" quotes show.
   - Added 2026-11-30 after the P2 review: a quote sentence is 30 to 200 characters long. Filler words ("for", "my", "they", "want", "play" and similar) never appear under "You said". A music-style word such as "rock", "metal" or "blues" matches only when the same sentence also has a music word such as "play", "music", "sound", "song", "band" or "metal". Without that, "these things rock" and a "pock rock" effects device were shown as rock quotes.
@@ -245,7 +248,7 @@ The user approved the rules on 2026-11-30 ("lgtm") with two changes: drop the "M
     - "rock" quotes from the reviews.
   - The six Compare and difference boards use the same guitars:
     - "In short" from the fixed template;
-    - pros and cons with counts from a draft keyword list;
+    - pros and cons with counts from a draft keyword list (removed from v1 later the same day, see rule 4);
     - one real quote per guitar.
 
     The counts are examples until the keyword file is reviewed (rule 4).
@@ -377,12 +380,12 @@ Use the existing catalog, review archive, and v3 graph. Keep retrieval separate 
 **Build status (2026-11-30).** P1 and P2 are built in `../app/` and merged into master (merge commit `3cb4eb8`). The store runs on `app/data/fretline-p1-v5.sqlite`, built from the confirmed catalog list v3. `make test` passes 42 Python and 7 browser tests. Differences from this plan:
 
 - **Photos** show placeholders, because the photo download is not approved yet.
-- **Pros and cons** are not shown. They wait for 50 hand-labelled reviews and a reviewed keyword file.
-- **The assistant** is offline until P3.
+- **Pros and cons** are removed from v1. Keyword matching missed about two-thirds of them in a blind check on 100 reviews (rule 4).
+- **The assistant** stays off in the default store. The local P3 increment is available in the application worktree.
 - **shadcn/ui** is installed but not used. The storefront uses plain CSS that follows the Penpot design.
 - **The shortlist** runs as four named stages ("Multi-stage recommendation").
 
-P3 and P4 have not started.
+P3 has started in the application worktree. P4 has not started.
 
 ### P0. Review the design and define the demo
 
@@ -415,6 +418,8 @@ P3 and P4 have not started.
 **P1 and P2 review fixes, 2026-11-30.** The prepared `fretline-p1-v2.sqlite` and `fretline-p1-v2-report.json` live under `app/data/` in the worktree. The report records archive coverage, known Squier and Fender brand conflicts, unresolved catalog classifications, and the USD demo convention. Search context IDs bind private words to the original session and address. Cart quantity changes are atomic, and activity renews the session cookie. The UI binds reviews to the current listing and filter and explains conflicting listing brand values. `make test` starts a temporary loopback server and runs the full suite. The final run passed 36 Python tests and seven Playwright tests without skips. The demo retained the agreed shortlist. No new photos or P3 work were added.
 
 ### P3. Add the language layer
+
+**Local first increment.** The operator approved starting P3 with catalog facts and reviews. `make demo-assistant` enables a fixed-pattern local adapter in the worktree. The default `make demo` stays offline. The local adapter links listing and review evidence, proposes filter and cart changes, opens Compare with Undo, and restores saved turns from SQLite without rerunning them. This is not a live-model implementation. GraphRAG, external providers, and outbound data remain separate decisions.
 
 - [ ] Optionally let a language model propose tags for the needs text box. FastAPI checks each tag against the word list and shows every added or removed tag. The model cannot remove a tag the buyer set (rule 5).
 - [ ] Add one optional chat panel. Use the typed tools in rule 8 with Pydantic AI if the chosen provider supports them. `propose_filter_change` returns a patch for the existing filters. `compare_products` opens Compare with validated product IDs and offers Undo. `get_product_evidence` returns a source or an explicit unknown. `propose_add_to_cart` shows a button and never adds by itself.

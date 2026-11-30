@@ -134,7 +134,7 @@ flowchart TD
     Order --> ReturnList[Return up to 4 guitars with result revision and versions]
 
     Kind -->|Open product or compare| IDs[Validate selected product IDs]
-    IDs --> Specs[Read details, pros and cons, quote and setup total]
+    IDs --> Specs[Read details, quote and setup total]
     Specs --> Short[Fill In short from its fixed template]
     Short --> Table[Return facts without a ranker or LLM]
 
