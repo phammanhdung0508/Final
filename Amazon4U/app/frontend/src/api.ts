@@ -6,7 +6,7 @@ export type Review = { id: number; stars: number; title: string; body: string; t
 export type SpecEvidence = {
   status: 'listing' | 'not_listed' | 'conflict'; value: unknown; source: string; filterValue?: string; filterSource?: string;
 };
-export type ReviewPage = { items: Review[]; next: number | null };
+export type ReviewPage = { items: Review[]; page: number; pages: number };
 export type Guitar = {
   parent_asin: string; title: string; name: string; pickup: string;
   setup: { part: string; name: string; price: number; included: boolean }[];
@@ -16,12 +16,17 @@ export type Guitar = {
   histogram?: Record<string, number>; quantity?: number; photo: string | null; specEvidence: Record<string, SpecEvidence>;
 };
 export type Results = {
-  items: Guitar[]; close: Guitar[]; matched: number; within: number; fixes: [string, number][]; youSaid: string[];
+  items: Guitar[]; close: Guitar[]; matched: number; within: number; fixes: [string, number][]; youSaid: string[]; revision: string;
 };
 export type Compare = { items: Guitar[]; summary: string[] };
 export type Cart = { items: Guitar[]; expired: boolean };
 export type Interpreted = { filters: Omit<Filters, 'model' | 'context'>; youSaid: string[]; budgetChoices: number[]; context: string };
-export type Address = { filters: Filters; view: string; ids: string[]; product: string | null; review: string | null };
+export type ArchiveItem = { id: string; title: string; category: string; price: number | null; guided: boolean; photo: string | null };
+export type ArchiveDetail = ArchiveItem & { description: string[]; features: string[]; categoryPath: string[];
+  specs: Record<string, unknown>; histogram: Record<string, number> };
+export type ArchivePage = { items: ArchiveItem[]; total: number; page: number; pages: number; categories: string[] };
+export type Address = { filters: Filters; view: string; ids: string[]; product: string | null; review: string | null;
+  q: string; category: string; catalogPage: number };
 
 export type Store = {
   state: Address;
@@ -66,7 +71,10 @@ export function address(): Address {
     context: /^[A-Za-z0-9_-]{22}$/.test(p.get('context') || '') ? p.get('context') : null,
   };
   const ids = [...new Set(p.getAll('id'))].slice(0, 4);
-  return { filters, view: p.get('view') || 'browse', ids, product: p.get('product'), review: p.get('review') };
+  const catalogPage = p.get('page') || '';
+  return { filters, view: p.get('view') || 'browse', ids, product: p.get('product'), review: p.get('review'),
+    q: (p.get('q') || '').slice(0, 120), category: (p.get('category') || '').slice(0, 80),
+    catalogPage: /^[1-9]\d{0,7}$/.test(catalogPage) ? Number(catalogPage) : 1 };
 }
 
 export function navigate(state: Address) {
@@ -76,6 +84,9 @@ export function navigate(state: Address) {
   for (const id of state.ids) p.append('id', id);
   if (state.product) p.set('product', state.product);
   if (state.review) p.set('review', state.review);
+  if (state.q) p.set('q', state.q);
+  if (state.category) p.set('category', state.category);
+  if (state.catalogPage > 1) p.set('page', String(state.catalogPage));
   history.pushState(null, '', '?' + p.toString());
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

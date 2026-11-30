@@ -70,18 +70,78 @@ backend/.venv/bin/python -m backend.prepare_store \
   --source data/catalog-musical-instruments-v2.sqlite \
   --catalog-review "$RESEARCH/reports/fretline-catalog-draft-v3/draft.json" \
   --training "$RESEARCH/raw/benchmark/5core/last_out/Musical_Instruments.train.csv" \
-  --output data/fretline-p1-v5.sqlite \
-  --report data/fretline-p1-v5-report.json
+  --output data/fretline-p1-v6.sqlite \
+  --report data/fretline-p1-v6-report.json
 make demo
 ```
 
-If `data/fretline-p1-v5.sqlite` already exists, run `make demo` without the prepare command. Open `http://127.0.0.1:8766`. The app serves the built React files and API from one FastAPI process. It opens the prepared catalog read-only and saves carts in a separate SQLite file. It does not read research files while serving. Prices use USD for the approved demo calculations. The source does not verify that currency, and the UI discloses the convention.
+If `data/fretline-p1-v6.sqlite` already exists and matches the current rules, run `make demo` without the prepare command. If startup reports a rules mismatch, prepare a catalog under a new filename and point `FRETLINE_CATALOG` at it. Do not overwrite an existing artifact. Open `http://127.0.0.1:8766`. The app serves the built React files and API from one FastAPI process. Browse uses `data/catalog-musical-instruments-v2.sqlite`; set `FRETLINE_ARCHIVE` to point at another full local import. The guitar guide uses the prepared store catalog. Both files open read-only, and carts go in a separate SQLite file. It does not read research files while serving. Prices use USD for the approved demo calculations. The source does not verify that currency, and the UI discloses the convention.
 
-Run `make test` to build the frontend and run Python and Playwright tests against the prepared catalog. The command fails if the catalog is missing. It starts a temporary loopback server with a separate state file and prints the path to the logs and screenshots under `data/`. Use `make test-smoke` for the Chromium tooling check alone.
+Run `make test` to build the frontend and run Python and Playwright tests against both local catalogs. The command fails if either catalog is missing. It starts a temporary loopback server with a separate state file and prints the path to the logs and screenshots under `data/`. Use `make test-smoke` for the Chromium tooling check alone.
 
-Exact catalog search uses the selected listing brand and model aliases derived from the leading listing name. It does not match arbitrary words elsewhere in titles. Search context IDs in the address identify words stored only in the current session. A copied address does not expose those words to another browser.
+The main search matches all search words in a listing title or looks up an exact listing ID. The guitar guide's exact-model filter uses the verified brand and model aliases instead. Search context IDs in the address identify words stored only in the current session. A copied address does not expose those words to another browser.
 
-The store shows sourced review quotes and links to archived reviews. It does not show automated pros and cons counts. Listing photos use placeholders until downloads are separately approved. The app can read approved files named `data/photos/<parent_asin>.jpg`. It never fetches remote images. The assistant is offline. There is no real checkout or model provider call.
+The store shows sourced review quotes and links to archived reviews. It does not show automated pros and cons counts. All 144 guitars available in the prepared demo catalog have one locally downloaded photo from their archived 2023 listings. The photos are ignored by Git and are for the local class demo only. The app can read approved files named `data/photos/<parent_asin>.jpg`. The operator asked to remove repeated source labels. The photo source and currency note now appear together under About this catalog. It never fetches remote images by default. The assistant is offline in `make demo`. There is no real checkout or external model call.
+
+## Store catalog scope
+
+Browse and the main search cover the full local Musical Instruments archive, 24 listings at a time. Category filters use the archive's category paths. A listing with no recognized category stays available under Other or unclassified. Listings may have no archived price, photo, or review coverage. The guitar guide and demo cart stay on the separate verified electric-guitar catalog. The operator first approved photos for the first Browse page, then approved trying one archived listing photo for every item. Keep the photos local for the class demo. Leave missing images blank rather than borrowing a different listing's photo. This does not authorize public sharing or changes to recommendation rules.
+
+## Non-guitar listing details
+
+The archive detail page shows category, listed specs, descriptions, features, and archived reviews when available. It does not infer missing specs or import new reviews. Build the optional spec index from `app/` to show fields such as connectors, key counts, dimensions, and included components without changing either catalog database:
+
+```sh
+backend/.venv/bin/python -B -m backend.archive_specs \
+  --archive data/catalog-musical-instruments-v2.sqlite \
+  --metadata ../../../../../Amazon4U/data/raw/raw_meta_Musical_Instruments/raw_categories/meta_Musical_Instruments.jsonl \
+  --output data/archive-specs-v1.sqlite
+```
+
+The store opens this index read-only. If it is missing, the detail page uses the specs retained in the catalog import.
+
+## Use direct image URLs
+
+Run `FRETLINE_PHOTOS=direct make demo-assistant` to load archived photo URLs directly from Amazon's image CDN. The browser sends no page referrer, but the CDN receives the normal network information for image requests. This mode needs internet access. The app uses a local copy when there is no approved URL and shows a placeholder if an image fails to load. The app doesn't save new photo files.
+
+Direct mode reads the photo URL index at `data/photos/archive-photo-queue.sqlite`. If it does not exist, run the downloader command below with `--prepare-only` to build the index from the local metadata without making any image requests. Omit `FRETLINE_PHOTOS=direct` to use local files only. Neither mode authorizes public sharing.
+
+Product detail pages can show a photo gallery in direct mode. Browse still shows one photo per item. Galleries use distinct archived listing photos and omit swatches and videos. Build the gallery link index without downloading any images:
+
+```sh
+backend/.venv/bin/python -B -m backend.photo_gallery \
+  --archive data/catalog-musical-instruments-v2.sqlite \
+  --metadata ../../../../../Amazon4U/data/raw/raw_meta_Musical_Instruments/raw_categories/meta_Musical_Instruments.jsonl \
+  --output data/archive-photo-gallery-v1.sqlite
+```
+
+Restart the demo in direct mode after building the index. Offline mode continues to show a single local photo per listing, when available.
+
+## Download archived photos
+
+The downloader records one photo per listing in `data/photos/archive-photo-queue.sqlite` and saves JPEGs as `data/photos/<listing-id>.jpg`. It prefers the main photo, then another product photo from the same listing. It never overwrites an existing image. Downloads run separately from the store, which serves the files as soon as they are ready.
+
+From `app/`, pass the local Musical Instruments metadata file to start or resume. The queue reports listings without a photo source separately from failed downloads. The downloader pauses on CDN throttling or when less than 20 GiB of free disk remains.
+
+```sh
+backend/.venv/bin/python -B -m backend.download_archive_photos \
+  --metadata ../../../../../Amazon4U/data/raw/raw_meta_Musical_Instruments/raw_categories/meta_Musical_Instruments.jsonl
+backend/.venv/bin/python -B -m backend.download_archive_photos --status
+```
+
+## Storefront layout
+
+The storefront uses the desktop Penpot v3.1 prototype as its reference. Browse leads with product photos and the Help me choose entry. The shortlist separates the listing price from the setup total and keeps the comparison controls beside the results. On narrow screens, cards stack and the comparison table scrolls inside its own keyboard-focusable region, not across the page. These layout changes do not change which guitars appear or how they rank.
+
+## Try the local assistant
+
+Run `make demo-assistant` from `app/`. Open `http://127.0.0.1:8766`, run the $250 demo search, and choose **Ask the assistant**. The local adapter uses fixed patterns. It is not a frontier model.
+
+- Ask **What pickups does the first guitar have?** to get a listing reference. Open an individual guitar and ask **What do buyers say about tuning?** to look for an archived review.
+- Ask **Compare the first two guitars** to open Compare. Choose **Undo Compare** to return.
+- Ask **Make my budget $230** and apply the proposed filter yourself. Ask **Add the second guitar to my cart** and choose **Yes, add it** to change the cart.
+
+Chat stores the latest 30 turns in the existing local SQLite session database. Reopening the panel reads saved turns without rerunning the assistant. Saved proposals do not execute on restore. Use the local demo only. No external provider, GraphRAG, payment, or publishing is enabled. `make test` checks the store with chat off and then runs the local assistant flow in separate temporary state.
 
 ## Verify review counts before reintroducing them
 
