@@ -96,7 +96,10 @@ def validate_id_token(token, client_id, nonce, jwks, now=None):
     metadata = json.loads(_decode(header))
     if not isinstance(metadata, dict) or metadata.get('alg') != 'RS256' or not isinstance(metadata.get('kid'), str):
         raise ValueError('Unsupported identity signature')
-    key = next((entry for entry in jwks.get('keys', []) if entry.get('kid') == metadata['kid']
+    keys = jwks.get('keys', [])
+    if not isinstance(keys, list):
+        raise ValueError('Invalid identity key list')
+    key = next((entry for entry in keys if isinstance(entry, dict) and entry.get('kid') == metadata['kid']
                 and entry.get('alg') == 'RS256' and entry.get('kty') == 'RSA' and entry.get('use') == 'sig'), None)
     if key is None:
         raise ValueError('No matching identity key')

@@ -58,7 +58,7 @@ The [model jobs proposal](help-me-choose-model-jobs-proposal.md) offers KG + GNN
 | How do we handle 'about $250' or conflicting requests? | Apply rule 1 below. Verify the same behavior through the page and chat. | The budget is the total to start playing. It labels setups as within or over and never hides that a setup is over. |
 | Which ranking can the demo use? | Confirm an allowed training-based popularity artifact. For personalization, verify artifact availability, IDs, scoring of filtered candidates, and CPU response time before proposing a switch. | Agreed 2026-11-30: Popularity for the v1 guest story, labelled "Order: most reviewed among guitars that fit $250". Use an explicitly labeled deterministic sort if the ranker is not approved or cannot score the set. Leave personalization out of v1 unless the conditions in the decision checklist, section 1, are met. |
 | Which media and review text can the demo show? | Check the source terms and the operator's asset approval before bundling or sharing. | Agreed 2026-11-30: listing photos for the local class demo only, labelled "Photo from the 2023 listing". No video in v1. Use placeholders if the demo is shared beyond a local presentation. Keep reviews local until redistribution is cleared. |
-| Which LLM and where does the demo run? | Provider, retention terms, outbound data approval, and hosting remain open. Compare allowed providers on the same scripted tasks after approval. | Local demo. No external model calls by default. The core store works with the agent disabled. |
+| Which LLM and where does the demo run? | Provider, retention terms, outbound data approval, and hosting remain open. Compare allowed providers on the same scripted tasks after approval. | Local demo. No external model calls by default. The core store works with the agent disabled. Changed 2026-12-01: the user approved an opt-in private ChatGPT mode (P3). |
 
 ## Rules for v1
 
@@ -210,7 +210,7 @@ The user approved the rules on 2026-11-30 ("lgtm") with two changes: drop the "M
 
 - Listing photos are for the local class demo only. Changed 2026-12-01: all 159 guitars have local photos. The user also added an opt-in direct mode (`FRETLINE_PHOTOS=direct`), which loads archived photo URLs from Amazon's image CDN for the full archive, and stopped the full-archive download after about 9,800 photos. The default demo stays local only. P1 copies the photos of every eligible guitar into a local folder once, after approval for the download. The running app makes no request to Amazon. A guitar without a photo shows "No photo in the listing". Label: "Photo from the 2023 listing".
 - No video in v1. The product page shows "No video for this guitar".
-- Desktop only. Phone is future work.
+- Desktop only. Phone is future work. Changed 2026-12-01: the user's docked-assistant redesign also checks a 390 px phone width in its browser test, and the user kept it. Phone is still not a v1 goal.
 - The Saved guitars board stays in Penpot. v1 hides the ♡ Save button.
 
 ### 11. Result revision and the cart (agreed)
@@ -435,6 +435,13 @@ P3 has started in the application worktree. P4 has not started.
 **Known behaviour.** An assistant evidence answer quotes the newest review that mentions the topic, whatever its stars. A beginner question can quote a 2-star review. Shortlist cards quote only 4 to 5 star reviews.
 
 **Local first increment.** The operator approved starting P3 with catalog facts and reviews. `make demo-assistant` enables a fixed-pattern local adapter in the worktree. The default `make demo` stays offline. The local adapter links listing and review evidence, proposes filter and cart changes, opens Compare with Undo, and restores saved turns from SQLite without rerunning them. This is not a live-model implementation. GraphRAG, external providers, and outbound data remain separate decisions.
+
+**Private ChatGPT mode and docked assistant (approved by the user, 2026-12-01).** The user built this in `fretline-app`, asked for a review, chose to keep the new design, and approved the merge. This is the separate external-LLM approval that `AGENTS.md` asks for, limited to the scope below.
+
+- **Who and how.** `make demo-chatgpt` is for the operator alone, playing the buyer. They sign in with their own ChatGPT plan through OpenAI's "Sign in with ChatGPT" plan usage. No API key is needed. The terminal asks for consent on every run. The access token stays in memory. Only a registration ID and the OpenAI account ID are saved, in `app/data/.chatgpt-operator/`, which git ignores.
+- **What is sent.** Only the current message, and only when the local assistant cannot classify it. The request sets `store: false`. The model returns a label (intent and topic) and never an answer, product, position or action. Prices, evidence and cart actions still come from local data. Other browsers, and any failure or expiry, fall back to the local assistant, and the turn says so.
+- **Design.** The assistant is a sidebar beside the store, opened from "Ask the assistant" in the top bar. It answers price, spec and review-count questions about any open archived listing. The top bar puts its links on their own row below 100rem so that the assistant and account buttons fit.
+- **Limits.** Tests use fake OpenAI replies only. No live sign-in has been tested, and eligibility for a given account is unknown until the operator tries it. A malformed OpenAI key list now fails sign-in at once instead of hanging (fixed in review).
 
 - [ ] Optionally let a language model propose tags for the needs text box. FastAPI checks each tag against the word list and shows every added or removed tag. The model cannot remove a tag the buyer set (rule 5). Not done: the needs box uses the local word list only.
 - [x] Add one optional chat panel. Use the typed tools in rule 8 with Pydantic AI if the chosen provider supports them. `propose_filter_change` returns a patch for the existing filters. `compare_products` opens Compare with validated product IDs and offers Undo. `get_product_evidence` returns a source or an explicit unknown. `propose_add_to_cart` shows a button and never adds by itself. Done with the local adapter (`shop_assistant.py`) behind an `AssistantProvider` interface. No provider is connected.

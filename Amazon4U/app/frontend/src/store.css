@@ -77,6 +77,10 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .top nav button { border-color: transparent; background: transparent; padding-inline: .55rem; font-size: .9rem; }
 .top nav button[aria-current] { color: var(--amber); box-shadow: inset 0 -2px var(--amber); }
 .top nav button:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+@media (max-width: 100rem) {
+  .top { row-gap: .5rem; }
+  .top nav { grid-column: 1 / -1; }
+}
 
 .steps { background: var(--ink-raised); color: var(--paper); border-block-start: 1px solid var(--edge-inverse); --focus-ring: var(--amber); }
 .steps-inner { display: flex; align-items: center; gap: .7rem 1rem; flex-wrap: wrap; padding: .7rem var(--shell-inset); }

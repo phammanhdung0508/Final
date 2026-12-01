@@ -50,6 +50,13 @@ def test_identity_checks_signature_issuer_audience_nonce_and_expiry(identity):
         oauth.validate_id_token(f'{head}.{changed}.{signature}', 'oaiapp_test', 'nonce', jwks, now=1)
 
 
+@pytest.mark.parametrize('keys', [{'keys':['not-a-key']}, {'keys':None}, {'keys':{'kid':'test'}}, {}])
+def test_malformed_identity_key_list_fails_as_a_sign_in_error(identity, keys):
+    _, token = identity
+    with pytest.raises(ValueError, match='identity key'):
+        oauth.validate_id_token(token(), 'oaiapp_test', 'nonce', keys, now=1)
+
+
 def test_private_launch_authenticates_the_browser_and_saves_no_tokens(identity, monkeypatch, tmp_path):
     jwks, token = identity
     calls = []
