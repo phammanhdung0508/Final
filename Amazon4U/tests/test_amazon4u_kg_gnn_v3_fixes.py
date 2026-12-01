@@ -112,7 +112,8 @@ class KgGnnV3FixesTests(ProfileCase):
         out = subprocess.run([sys.executable, '-c', code, str(ROOT)], cwd=ROOT, capture_output=True, text=True,
                              check=True)
         local = {str(Path(f).relative_to(ROOT)) for f in json.loads(out.stdout)}
-        local = {f for f in local if not f.endswith('__init__.py')}
+        # The main checkout keeps its virtual environment under ROOT; installed packages are not sources.
+        local = {f for f in local if not f.endswith('__init__.py') and not f.startswith('.venv/')}
         self.assertTrue(local <= set(self.manifests[1]['files']), sorted(local - set(self.manifests[1]['files'])))
 
     def test_mismatched_approvals_are_refused(self):
