@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Cookie, FastAPI, HTTPException, Query, Response
+from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -18,9 +19,10 @@ from pydantic import BaseModel, Field
 from .archive_catalog import register_archive
 from .archive_specs import specs_lookup
 from .listing_reviews import listing_reviews, review_histogram
+from .operator_oauth import DEMO_ORIGIN, OPERATOR_COOKIE
 from .photo_gallery import gallery_lookup
 from .photo_sources import direct_photo_lookup
-from .shop_assistant import AssistantProvider, LocalDemoProvider, named_guitars
+from .shop_assistant import AssistantProvider, LocalDemoProvider, SPEC_TOPICS, UNVERIFIED_TOPICS, named_guitars
 from .store_rules import (AMP, CABLE, RANK_COLUMNS, Filters, RankRow, comparison_summary, exact_model,
                           interpret, is_negated, money, quote_matches, sentences, shortlist, sound_line)
 
@@ -134,7 +136,9 @@ def product_card(db, asin, filters, topics=()):
 def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos: Path | None = None,
                *, archive: Path | None = None, archive_details: Path | None = None, photo_index: Path | None = None,
                gallery_index: Path | None = None, assistant_enabled: bool = False, assistant_provider: AssistantProvider | None = None,
-               demo_shopper: Path | None = None):
+               demo_shopper: Path | None = None, operator_proof: str | None = None):
+    if operator_proof is not None and not re.fullmatch(r'[A-Za-z0-9_-]{43}', operator_proof):
+        raise ValueError('Invalid operator browser proof')
     if not catalog.is_file():
         raise FileNotFoundError(f'Prepare the P1 catalog first: {catalog}')
     if archive is not None and not archive.is_file():
@@ -189,7 +193,8 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
         return lookup_specs(asin) if lookup_specs is not None else {}
 
     lookup_specs = specs_lookup(archive_details) if archive_details is not None else None
-    archive_contains = register_archive(api, archive, eligible_ids, photo_url, archive_specs_for) if archive is not None else None
+    archive_contains, archive_detail = (register_archive(api, archive, eligible_ids, photo_url, archive_specs_for)
+                                        if archive is not None else (None, None))
 
     def has_listing(asin):
         return asin in eligible_ids or (archive_contains is not None and archive_contains(asin))
@@ -394,7 +399,19 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
         return {'quantity':quantity,'needed':data['needed']}
 
     if assistant_enabled:
-        provider = assistant_provider if assistant_provider is not None else LocalDemoProvider()
+        local = LocalDemoProvider()
+        provider = assistant_provider if assistant_provider is not None else local
+
+        def provider_for(request):
+            if operator_proof is None:
+                return provider
+            proof = request.cookies.get(OPERATOR_COOKIE, '')
+            if (request.headers.get('host') == '127.0.0.1:8766'
+                    and request.headers.get('origin') in {None, DEMO_ORIGIN}
+                    and request.headers.get('sec-fetch-site') in {None, 'same-origin'}
+                    and hmac.compare_digest(proof.encode(), operator_proof.encode())):
+                return provider
+            return local
 
         @api.get('/api/chat/history')
         def chat_history(response: Response, fretline: str | None = Cookie(None)):
@@ -406,14 +423,15 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
             return {'items':[dict(json.loads(saved), id=turn_id) for turn_id,saved in reversed(rows)]}
 
         @api.post('/api/chat')
-        def chat(payload: ChatRequest, response: Response, fretline: str | None = Cookie(None)):
+        def chat(payload: ChatRequest, request: Request, response: Response, fretline: str | None = Cookie(None)):
             text = payload.text.strip()
             if not text:
                 raise HTTPException(422, 'Enter a question')
             revision = result_revision(payload.filters)
             selected = tuple(dict.fromkeys(asin for asin in payload.ids if asin in eligible_ids))
             filters = payload.filters.filters()
-            turn = {'question':text, 'revision':revision, 'answer':"The listing and reviews don't say.",
+            turn = {'question':text, 'revision':revision,
+                    'answer': 'Try asking about the price, specs, or reviews of a product you have open.',
                     'evidence':[], 'action':None}
             with open_catalog() as db:
                 if payload.view == 'shortlist':
@@ -428,8 +446,21 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
                     visible = [payload.product_id]
                 else:
                     visible = []
-                decision = provider.decide(text)
-                if any(index < 0 or index >= len(visible) for index in decision.positions):
+                selected_provider = provider_for(request)
+                decision = selected_provider.decide(text)
+                turn['interpretation'] = ('local_browser' if operator_proof is not None and selected_provider is local
+                                          else decision.interpretation)
+                if decision.intent == 'unknown' and UNVERIFIED_TOPICS.search(text):
+                    turn['answer'] = "I can't verify compatibility or current stock from the archive."
+                elif payload.view == 'listing' and decision.intent == 'evidence' and not decision.positions:
+                    item = archive_detail(payload.product_id) if archive_detail is not None and payload.product_id else None
+                    if item is None:
+                        turn['answer'] = 'Open a product first so I know which listing to check.'
+                    elif entry := archive_assistant_evidence(item, decision.topic):
+                        turn.update(answer=entry['text'], evidence=[entry])
+                    else:
+                        turn['answer'] = "I couldn't find that information in this listing."
+                elif any(index < 0 or index >= len(visible) for index in decision.positions):
                     turn['answer'] = 'That position is not on this page. Choose a guitar and ask again.'
                 else:
                     if decision.positions:
@@ -462,12 +493,14 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
                             turn['answer'] = 'Choose a budget or another filter on Your needs to update the shortlist.'
                     elif decision.intent == 'evidence':
                         if not targets:
-                            turn['answer'] = 'Open a guitar or tell me its position on the shortlist.'
+                            turn['answer'] = 'Open a product or tell me its position on the guitar shortlist.'
                         else:
-                            evidence = [assistant_evidence(db,card(db,asin,filters),decision.topic) for asin in targets]
+                            evidence = [assistant_evidence(db,card(db,asin,filters),decision.topic,archive_specs_for) for asin in targets]
                             turn['evidence'] = [entry for entry in evidence if entry is not None]
                             if turn['evidence']:
                                 turn['answer'] = '\n'.join(f'{entry["name"]}: {entry["text"]}' for entry in turn['evidence'])
+                            else:
+                                turn['answer'] = "I couldn't find that information for the selected guitar in the archive."
             with open_state() as db, db:
                 sid = ensure_session(db,fretline,response)
                 cursor = db.execute('INSERT INTO chat_turns(session_id,payload) VALUES (?,?)',(sid,json.dumps(turn)))
@@ -480,8 +513,36 @@ def create_app(catalog: Path, state: Path, frontend: Path | None = None, photos:
     return api
 
 
-def assistant_evidence(db, item, topic):
+def specs_answer(specs, topic):
+    if topic in SPEC_TOPICS:
+        name = SPEC_TOPICS[topic][0]
+        value = specs.get(name)
+        return f'{name}: {value}.' if type(value) in (str, int, float) and str(value).strip() else None
+    if topic == 'overview':
+        facts = [f'{name}: {value}' for name, value in specs.items()
+                 if type(value) in (str, int, float) and str(value).strip()]
+        return '; '.join(facts[:4]) + '.' if facts else None
+    return None
+
+
+def archive_assistant_evidence(item, topic):
+    if topic == 'price':
+        text = (f'Archived listing price: {money(item["price"])}.' if item['price'] is not None
+                else 'The archive does not list a price for this item.')
+    elif topic == 'reviews':
+        count = sum(item['histogram'].values())
+        text = (f'{count:,} archived {"review" if count == 1 else "reviews"} for this listing. Open it to read them.' if count
+                else 'No archived reviews for this listing.')
+    else:
+        text = specs_answer(item['specs'], topic)
+    return {'name':item['title'], 'parent_asin':item['id'], 'kind':'listing', 'view':'listing', 'text':text} if text else None
+
+
+def assistant_evidence(db, item, topic, extra_specs):
     entry = {'name':item['name'], 'parent_asin':item['parent_asin'], 'kind':'listing'}
+    if topic in SPEC_TOPICS or topic == 'overview':
+        text = specs_answer({**extra_specs(item['parent_asin']), **item['specs']}, topic)
+        return dict(entry, text=text) if text else None
     if topic == 'pickups':
         value = item['specs'].get('Guitar Pickup Configuration')
         return dict(entry,text=f'Listing pickup configuration: {value}.' if value else 'The listing does not specify the pickups.')
@@ -502,7 +563,7 @@ def assistant_evidence(db, item, topic):
     return None
 
 
-def demo():
+def demo(*, assistant_provider: AssistantProvider | None = None, operator_proof: str | None = None):
     archive_details = Path(os.environ.get('FRETLINE_ARCHIVE_DETAILS', APP/'data/archive-specs-v1.sqlite'))
     gallery_index = APP/'data/archive-photo-gallery-v1.sqlite'
     shopper = APP/'data/demo-shopper-v1.json'
@@ -512,5 +573,6 @@ def demo():
                       archive_details=archive_details if archive_details.is_file() else None,
                       photo_index=APP/'data/photos/archive-photo-queue.sqlite' if os.environ.get('FRETLINE_PHOTOS') == 'direct' else None,
                       gallery_index=gallery_index if gallery_index.is_file() else None,
-                      assistant_enabled=os.environ.get('FRETLINE_ASSISTANT') == 'local',
+                      assistant_enabled=assistant_provider is not None or os.environ.get('FRETLINE_ASSISTANT') == 'local',
+                      assistant_provider=assistant_provider, operator_proof=operator_proof,
                       demo_shopper=shopper if shopper.is_file() else None)

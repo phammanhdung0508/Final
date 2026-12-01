@@ -101,7 +101,7 @@ def test_assistant_history_does_not_rerun_provider_and_unknown_fit_has_no_source
         review_id = review['evidence'][0]['review_id']
         assert len(client.get(f'/api/products/{IDS[3]}/reviews?review_id={review_id}').json()['items']) == 1
         fit = client.post('/api/chat', json=base | {'text':'Do these strings fit this exact model?'}).json()
-        assert "don't say" in fit['answer'] and not fit['evidence'] and fit['action'] is None
+        assert "can't verify compatibility" in fit['answer'] and not fit['evidence'] and fit['action'] is None
         avoid = client.post('/api/chat', json=base | {'text':"Don't add this guitar to the cart"}).json()
         assert avoid['action'] is None
         for _ in range(2):
@@ -312,6 +312,27 @@ def test_review_text_has_line_breaks_not_html_tags(store):
     bodies = [review['body'] for review in page['items']]
     assert bodies and not any('<br' in body for body in bodies)
     assert any('\n' in body for body in bodies)
+
+
+def test_assistant_answers_the_open_archive_listing_and_distinguishes_unknowns(tmp_path):
+    archive = CATALOG.with_name('catalog-musical-instruments-v2.sqlite')
+    if not CATALOG.is_file() or not archive.is_file():
+        pytest.skip('Prepare the local catalogs to run archive integration tests')
+    details = tmp_path / 'details.sqlite'
+    with sqlite3.connect(details) as db:
+        db.execute('CREATE TABLE listing_specs(asin TEXT PRIMARY KEY, specs TEXT NOT NULL)')
+        db.execute('INSERT INTO listing_specs VALUES (?,?)', ('B0B89ZSYS7', '{"Connector type":"XLR Connector"}'))
+    with TestClient(create_app(CATALOG, tmp_path / 'chat.sqlite', archive=archive, archive_details=details, assistant_enabled=True)) as client:
+        ask = lambda text, **extra: client.post('/api/chat', json={
+            'filters':{}, 'view':'listing', 'product_id':'B0B89ZSYS7', 'text':text} | extra).json()
+        connector = ask('What connector does this have?')
+        assert 'XLR Connector' in connector['answer']
+        assert connector['evidence'][0]['view'] == 'listing'
+        assert connector['evidence'][0]['parent_asin'] == 'B0B89ZSYS7'
+        assert '$399.00' in ask('How much is this?')['answer']
+        assert 'reviews' in ask('What do buyers say?')['answer']
+        assert 'Try asking' in ask('Hello!')['answer']
+        assert 'Open a product' in ask('How much is this?', view='browse', product_id=None)['answer']
 
 
 def test_assistant_fixes_from_review(tmp_path):

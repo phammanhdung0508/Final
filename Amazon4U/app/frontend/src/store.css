@@ -345,13 +345,39 @@ textarea { display: block; width: 100%; resize: vertical; }
 }
 .compare-bar-waiting { background: var(--surface); border: 1px solid var(--edge); color: var(--muted); }
 .compare-bar-waiting button { opacity: 1; color: var(--muted); background: var(--paper); border-color: var(--edge); }
-.assistant { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; margin-left: auto; }
-.assistant [role=status] { background: var(--surface); border: 1px solid var(--edge-strong); padding: .5rem .75rem; font-size: .875rem; }
-.assistant-launcher { padding-inline: 1rem; box-shadow: 0 2px 0 var(--ink); }
+.top nav .assistant-launcher { background: var(--amber); color: var(--ink); }
+.top nav .assistant-launcher[aria-expanded='true'] { background: var(--ink-raised); color: var(--amber); border-color: var(--amber); }
+.assistant-offline { max-width: var(--shell); margin: 1rem auto 0; padding-inline: var(--gutter); font-size: .875rem; }
 .chat-panel {
-  position: fixed; right: var(--shell-inset); bottom: 4.5rem; z-index: 3;
-  width: min(28rem, calc(100% - 2 * var(--shell-inset))); max-height: calc(100dvh - 5.5rem);
-  display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--ink); box-shadow: 0 8px 25px #0003;
+  min-width: 0; max-height: min(36rem, calc(100dvh - 1rem)); margin: 1rem var(--gutter);
+  display: flex; flex-direction: column; overflow: auto; background: var(--surface); border: 1px solid var(--ink);
+}
+.chat-continue { padding: .75rem 1rem; font-size: .875rem; font-weight: 750; text-underline-offset: .2em; }
+@media (min-width: 64rem) {
+  .shop-with-assistant {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem); gap: 1.25rem;
+    align-items: start; max-width: var(--wide-shell); margin-inline: auto; padding: 1rem var(--wide-gutter) 0;
+  }
+  .shop-with-assistant > main {
+    grid-area: 1 / 1; min-width: 0; width: 100%; margin: 0; padding-inline: 0; container: shopping / inline-size;
+  }
+  .shop-with-assistant > .storefront-main { --gutter: 0rem; }
+  .shop-with-assistant .storefront-home { --wide-gutter: 1rem; }
+  .chat-panel { grid-area: 1 / 2; position: sticky; top: 1rem; margin: 0; max-height: calc(100dvh - 2rem); }
+  .chat-continue { display: none; }
+}
+@container shopping (max-width: 66rem) {
+  .shop-with-assistant .storefront-hero { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); min-height: 0; }
+  .shop-with-assistant .storefront-intro h1 { font-size: clamp(2rem, 7cqw, 5rem); }
+  .shop-with-assistant .storefront-rail { grid-column: 1 / -1; grid-template: 1fr / repeat(4, minmax(0, 1fr)); }
+}
+@container shopping (max-width: 45rem) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card.feature { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); }
+  .card.feature .note-tag { grid-column: 2; }
+  .card.feature .photo-large { grid-row: span 2; }
+  .card.row { grid-template-columns: auto 7rem minmax(0, 1fr); }
+  .card.row .side { grid-column: 3; align-items: flex-start; text-align: left; }
 }
 .chat-panel header {
   display: flex; justify-content: space-between; align-items: start; gap: .75rem; padding: .85rem 1rem;
@@ -554,7 +580,7 @@ textarea { display: block; width: 100%; resize: vertical; }
   .storefront-rail { grid-column: 1 / -1; grid-template: 1fr / repeat(4, minmax(0, 1fr)); }
   .storefront-rail a, .storefront-rail a:last-child { border-block: 1px solid var(--edge-inverse); }
 }
-@media (max-width: 44rem) {
+@media (max-width: 60rem) {
   .top { grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; }
   .top .logo { font-size: 1.35rem; }
   .search button { padding-inline: .5rem; }

@@ -1,4 +1,4 @@
-.PHONY: build demo demo-assistant test test-smoke
+.PHONY: build demo demo-assistant demo-chatgpt test test-smoke
 
 build:
 	npm --prefix frontend run build
@@ -8,6 +8,9 @@ demo: build
 
 demo-assistant: export FRETLINE_ASSISTANT=local
 demo-assistant: demo
+
+demo-chatgpt: build
+	backend/.venv/bin/python -B -m backend.operator_demo
 
 test: build
 	bash tests/verify-store.sh

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { address, money, navigate, request } from './api';
 import type { Address, Cart as CartData, Compare as CompareData, Guitar, Interpreted, Results, Store } from './api';
@@ -36,6 +36,11 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const assistantLauncher = useRef<HTMLButtonElement>(null);
+  const assistantVisible = assistantOpen && catalog.assistant;
+  useEffect(() => {
+    if (assistantVisible) document.getElementById('assistant-heading')?.focus();
+  }, [assistantVisible]);
   const [beforeCompare, setBeforeCompare] = useState<Address>();
   const account = useAccount();
   const refreshCart = () => request<CartData>('/api/cart').then(setCart);
@@ -130,6 +135,9 @@ export function App() {
         <button aria-current={state.view === 'browse' ? 'page' : undefined} onClick={() => go('browse')}>Browse</button>
         <button aria-current={step >= 0 ? 'page' : undefined} onClick={() => go('needs')}>Help me choose</button>
         <button aria-current={state.view === 'cart' ? 'page' : undefined} onClick={() => go('cart')}><CartIcon />Cart ({cartCount})</button>
+        <button ref={assistantLauncher} className="assistant-launcher" aria-expanded={assistantOpen}
+          aria-controls={assistantOpen ? 'shopping-assistant' : undefined}
+          onClick={() => setAssistantOpen(open => !open)}>Ask the assistant</button>
         <AccountMenu account={account} active={state.view === 'account'} open={() => go('account')} />
       </nav>
     </header>
@@ -139,6 +147,17 @@ export function App() {
         ? <button className="link" onClick={() => go(view)}>✓ {name}</button>
         : <span aria-current={index === step ? 'step' : undefined} className={index === step ? 'current' : ''}>{name}</span>}</li>)}</ol>
       <button className="link" onClick={() => go('browse')}>Exit Help me choose</button></div></div>}
+    {assistantOpen && !catalog.assistant && <p id="shopping-assistant" className="assistant-offline" role="status">Assistant offline. Search and compare still work.</p>}
+    <div className={assistantVisible ? 'shop-workspace shop-with-assistant' : 'shop-workspace'}>
+      {assistantVisible && <Assistant state={state} revision={state.view === 'shortlist' && !loading ? result?.revision : undefined}
+        close={() => { setAssistantOpen(false); assistantLauncher.current?.focus(); }} compare={ids => { setBeforeCompare(state); go('compare', {ids}); }}
+        undo={() => { if (beforeCompare) navigate(beforeCompare); setBeforeCompare(undefined); }}
+        openEvidence={item => go(item.view ?? 'product', {product:item.parent_asin,review:item.review_id ? String(item.review_id) : null})}
+        applyFilters={patch => go('shortlist', {filters:{...state.filters,...patch},ids:[]})}
+        add={async asin => {
+          try { return await quantity(await request<Guitar>(`/api/products/${encodeURIComponent(asin)}`), 1, true); }
+          catch { return false; }
+        }} />}
     <main id="shop-main" tabIndex={-1} className={showStorefrontHome ? 'storefront-main' : undefined}>
       {showStorefrontHome && <StorefrontHome store={store} />}
       {state.view !== 'browse' && <button className="link back" onClick={() => history.back()}>← Back</button>}
@@ -163,20 +182,8 @@ export function App() {
         <p>Photos, prices, and specs come from the 2023 listings. Prices use USD for the demo because the source doesn't specify a currency.</p>
       </details>
     </main>
-    <div className="dock">
-      {showBar && state.view !== 'shortlist' && compareBar}
-      <div className="assistant">{assistantOpen && !catalog.assistant && <span role="status">Assistant offline. Search and compare still work.</span>}
-        <button className="brick assistant-launcher" aria-expanded={assistantOpen} onClick={() => setAssistantOpen(!assistantOpen)}>Ask the assistant</button></div>
     </div>
-    {assistantOpen && catalog.assistant && <Assistant state={state} revision={state.view === 'shortlist' && !loading ? result?.revision : undefined}
-      close={() => setAssistantOpen(false)} compare={ids => { setBeforeCompare(state); go('compare', {ids}); }}
-      undo={() => { if (beforeCompare) navigate(beforeCompare); setBeforeCompare(undefined); }}
-      openEvidence={item => go('product', {product:item.parent_asin,review:item.review_id ? String(item.review_id) : null})}
-      applyFilters={patch => go('shortlist', {filters:{...state.filters,...patch},ids:[]})}
-      add={async asin => {
-        try { return await quantity(await request<Guitar>(`/api/products/${encodeURIComponent(asin)}`), 1, true); }
-        catch { return false; }
-      }} />}
+    {showBar && state.view !== 'shortlist' && <div className="dock">{compareBar}</div>}
     {added && <div className="overlay"><section role="dialog" aria-modal="true" aria-label="Added to demo cart" className="dialog">
       <h2>Added to demo cart</h2><p>{added.name} · {money(added.price)}</p>
       <h3>What else you need to play</h3>
