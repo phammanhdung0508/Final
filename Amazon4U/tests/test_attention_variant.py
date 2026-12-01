@@ -122,7 +122,7 @@ class RunRecordsAttentionTests(unittest.TestCase):
         with mock.patch.object(graph_check_run, 'ProfilingData', return_value=data), \
                 mock.patch.object(graph_check_run, 'variant_graph', return_value=graph), \
                 mock.patch.object(graph_check_run, 'campaign_rng',
-                                  side_effect=lambda seed, device, lr: trainer(SchemaHeteroGNN(graph, 1, CPU),
+                                  side_effect=lambda seed, *_: trainer(SchemaHeteroGNN(graph, 1, CPU),
                                                                                targets, seed).rng), \
                 mock.patch.object(graph_check_run, 'BATCH_SIZE', {graph_check_run.HETERO: 8}):
             result = graph_check_run.run('unused', 'sha', CPU, graph='kg_v2_c', condition='rating_ge_4',

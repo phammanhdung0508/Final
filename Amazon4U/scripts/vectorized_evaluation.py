@@ -268,6 +268,17 @@ def evaluate_model(model, targets, *, chunk_users=1024, validation_history=None)
     """
     graph = model.graph
     items = graph.products if hasattr(graph, 'products') else graph.warm_items
+    if getattr(model, 'scores_by_history', False):
+        # Item-to-item scoring has no user table: one forward, then each chunk against its histories.
+        with torch.no_grad():
+            products = model.forward(None)['Product']
+        u_index = {u: i for i, u in enumerate(graph.users)}
+
+        def score_users(chunk):
+            rows = torch.tensor([u_index[u] for u in chunk], dtype=torch.long, device=products.device)
+            return model.score_users(rows, products)
+        return evaluate_scores(graph.context, items, score_users, targets, device=products.device,
+                               chunk_users=chunk_users, validation_history=validation_history)
     with torch.no_grad():
         user_table, item_table = model.representations()
     return evaluate_validation(graph.context, graph.users, items, user_table, item_table,
