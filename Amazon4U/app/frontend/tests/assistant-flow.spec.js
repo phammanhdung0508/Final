@@ -10,7 +10,7 @@ test('local assistant cites evidence, opens and undoes Compare, and waits for ca
   await expect(page.getByRole('heading',{name:'12 setups fit $250.00'})).toBeVisible();
   await page.getByRole('button',{name:'Ask the assistant'}).click();
   const panel = page.getByRole('complementary',{name:'Shopping assistant'});
-  const question = panel.getByLabel('Ask about these guitars');
+  const question = panel.getByLabel('Ask a shopping question');
   const send = async text => { await question.fill(text); await panel.getByRole('button',{name:'Send question'}).click(); };
   await send('What pickups does the first guitar have?');
   await expect(panel.getByRole('button',{name:/View listing details.*LyxPro/})).toBeVisible();
@@ -41,6 +41,45 @@ test('local assistant cites evidence, opens and undoes Compare, and waits for ca
   expect(events.filter(event=>new URL(event.url).origin!==new URL(root).origin)).toEqual([]);
 });
 
+test('docked chat leaves the store usable and keeps a draft during search', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(`${root}/?view=shortlist&budget=25000`);
+  const launcher = page.getByRole('button',{name:'Ask the assistant'});
+  await launcher.click();
+  const panel = page.getByRole('complementary',{name:'Shopping assistant'});
+  await expect(panel).toBeVisible();
+  const main = await page.getByRole('main').boundingBox();
+  const chat = await panel.boundingBox();
+  expect(chat.x).toBeGreaterThanOrEqual(main.x + main.width - 1);
+  await panel.getByLabel('Ask a shopping question').fill('Which pickups does it have?');
+  await page.getByLabel('Search the catalog').fill('Shure SM7B');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Search results for "Shure SM7B"'})).toBeVisible();
+  await expect(panel.getByLabel('Ask a shopping question')).toHaveValue('Which pickups does it have?');
+  await page.setViewportSize({width:390,height:844});
+  const inline = await panel.boundingBox();
+  const shop = await page.getByRole('main').boundingBox();
+  expect(inline.y + inline.height).toBeLessThanOrEqual(shop.y + 1);
+  await panel.getByRole('link',{name:'Continue shopping'}).click();
+  await expect(page.getByRole('main')).toBeFocused();
+  await panel.getByRole('button',{name:'Close assistant'}).click();
+  await expect(panel).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+});
+
+test('chat links evidence to the open non-guitar listing', async ({ page }) => {
+  await page.goto(`${root}/?view=listing&product=B0B89ZSYS7`);
+  await expect(page.getByRole('heading',{name:/Shure SM7B/})).toBeVisible();
+  await page.getByRole('button',{name:'Ask the assistant'}).click();
+  const panel = page.getByRole('complementary',{name:'Shopping assistant'});
+  await panel.getByLabel('Ask a shopping question').fill('How much is this?');
+  await panel.getByRole('button',{name:'Send question'}).click();
+  await expect(panel.getByText('Archived listing price: $399.00.')).toBeVisible();
+  await panel.getByRole('button',{name:/View listing details.*Shure SM7B/}).click();
+  expect(new URL(page.url()).searchParams.get('view')).toBe('listing');
+  await expect(page.getByRole('heading',{name:/Shure SM7B/})).toBeVisible();
+});
+
 test('a slow comparison reply does not navigate after the buyer leaves the shortlist', async ({ page }) => {
   await page.goto(`${root}/?view=shortlist&budget=25000`);
   await expect(page.getByRole('heading',{name:'12 setups fit $250.00'})).toBeVisible();
@@ -51,7 +90,7 @@ test('a slow comparison reply does not navigate after the buyer leaves the short
   await page.route('**/api/chat', async route=>{ await blocked; await route.continue(); });
   try {
     const pending = page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/api/chat'));
-    await panel.getByLabel('Ask about these guitars').fill('Compare the first two guitars');
+    await panel.getByLabel('Ask a shopping question').fill('Compare the first two guitars');
     await panel.getByRole('button',{name:'Send question'}).click();
     await pending;
     await page.getByRole('button',{name:'Browse',exact:true}).click();

@@ -84,20 +84,26 @@ def register_archive(api: FastAPI, archive: Path, guided_ids: set[str], photo: C
             return {'items': [listing(row) for row in rows], 'total': total, 'page': page,
                     'pages': pages, 'categories': [*CATEGORIES, OTHER]}
 
-    @api.get('/api/archive/{asin}')
-    def archived_listing(asin: str):
+    def read_detail(asin: str):
         if not ID.fullmatch(asin):
-            raise HTTPException(404, 'Listing not in the archive')
+            return None
         with open_archive() as db:
             row = db.execute(f'SELECT {COLUMNS}, description_json, features_json, specs_json FROM products WHERE parent_asin = ?',
                              (asin,)).fetchone()
             if row is None:
-                raise HTTPException(404, 'Listing not in the archive')
+                return None
             histogram = review_histogram(db, asin)
         category_path = json.loads(row['categories_json'])
         return dict(listing(row), description=json.loads(row['description_json']), features=json.loads(row['features_json']),
                     specs={**json.loads(row['specs_json']), **specs_for(asin)}, histogram=histogram,
                     categoryPath=category_path if category_path and category_path[0] == ROOT else [])
+
+    @api.get('/api/archive/{asin}')
+    def archived_listing(asin: str):
+        detail = read_detail(asin)
+        if detail is None:
+            raise HTTPException(404, 'Listing not in the archive')
+        return detail
 
     def contains(asin: str) -> bool:
         with open_archive() as db:
@@ -111,4 +117,4 @@ def register_archive(api: FastAPI, archive: Path, guided_ids: set[str], photo: C
                 raise HTTPException(404, 'Listing not in the archive')
             return listing_reviews(db, asin, page, stars)
 
-    return contains
+    return contains, read_detail

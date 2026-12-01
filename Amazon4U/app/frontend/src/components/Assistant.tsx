@@ -5,8 +5,9 @@ import type { Address, Filters } from '../api';
 
 type Action = { kind: 'compare'; ids: string[] } | { kind: 'cart'; parent_asin: string }
   | { kind: 'filters'; patch: Partial<Pick<Filters,'budget'|'hand'|'sound'|'amp'|'cable'|'brand'>> };
-type Evidence = { kind: 'listing' | 'review'; parent_asin: string; name: string; text: string; review_id?: number };
-type Turn = { id: number; question: string; answer: string; revision: string; evidence: Evidence[]; action: Action | null };
+type Evidence = { kind: 'listing' | 'review'; parent_asin: string; name: string; text: string; review_id?: number; view?: 'listing' };
+type Turn = { id: number; question: string; answer: string; revision: string; evidence: Evidence[]; action: Action | null;
+  interpretation?: 'local' | 'chatgpt' | 'chatgpt_unavailable' | 'local_browser' };
 type Props = { state: Address; revision?: string; close: () => void;
   compare: (ids: string[]) => void; undo: () => void; openEvidence: (evidence: Evidence) => void;
   applyFilters: (patch: Partial<Filters>) => void; add: (asin: string) => Promise<boolean> };
@@ -54,17 +55,20 @@ export function Assistant({state, revision, close, compare, undo, openEvidence, 
     }
   }
 
-  return <aside className="chat-panel" aria-label="Shopping assistant">
-    <header><div><h2>Shopping assistant</h2><small>Uses the local catalog and reviews.</small></div>
+  return <aside className="chat-panel" id="shopping-assistant" aria-labelledby="assistant-heading">
+    <header><div><h2 id="assistant-heading" tabIndex={-1}>Shopping assistant</h2><small>Uses the local catalog and reviews.</small></div>
       <button className="link" onClick={close}>Close assistant</button></header>
     <div className="chat-turns" aria-live="polite">
-      {!turns.length && <p>Try asking, "What pickups does the first guitar have?"</p>}
+      {!turns.length && <p>{state.view === 'shortlist' ? 'Try asking, "What pickups does the first guitar have?"'
+        : 'Open a product, then try asking, "How much is this?"'}</p>}
       {turns.map(turn => {
         const current = proposal?.id === turn.id && proposal.address === location.search;
         const action = turn.action;
         return <article key={turn.id} className="chat-turn">
           <p><strong>You:</strong> {turn.question}</p>
           {revision && turn.revision !== revision && <small>From an earlier search</small>}
+          {turn.interpretation === 'chatgpt_unavailable' && <small>ChatGPT was unavailable for this question. Using the local assistant.</small>}
+          {turn.interpretation === 'local_browser' && <small>Using the local assistant in this browser.</small>}
           <p>{turn.answer}</p>
           {turn.evidence.map(e=> <button className="link" key={`${e.parent_asin}:${e.review_id ?? 'listing'}`} onClick={()=>openEvidence(e)}>
             {e.kind === 'review' ? 'Read archived review' : 'View listing details'} · {e.name}</button>)}
@@ -83,9 +87,15 @@ export function Assistant({state, revision, close, compare, undo, openEvidence, 
     </div>
     {error && <p role="alert">{error}</p>}
     <form onSubmit={submit}>
-      <label htmlFor="assistant-question">Ask about these guitars</label>
+      <label htmlFor="assistant-question">Ask a shopping question</label>
       <textarea id="assistant-question" value={text} maxLength={300} required onChange={event=>setText(event.target.value)} />
       <button className="brick" disabled={busy || !text.trim()}>{busy ? 'Looking up…' : 'Send question'}</button>
     </form>
+    <a className="chat-continue" href="#shop-main" onClick={event => {
+      event.preventDefault();
+      const main = document.getElementById('shop-main');
+      main?.focus({ preventScroll: true });
+      main?.scrollIntoView({ block: 'start' });
+    }}>Continue shopping</a>
   </aside>;
 }

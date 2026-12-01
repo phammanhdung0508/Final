@@ -143,6 +143,18 @@ Run `make demo-assistant` from `app/`. Open `http://127.0.0.1:8766`, run the $25
 
 Chat stores the latest 30 turns in the existing local SQLite session database. Reopening the panel reads saved turns without rerunning the assistant. Saved proposals do not execute on restore. Use the local demo only. No external provider, GraphRAG, payment, or publishing is enabled. `make test` checks the store with chat off and then runs the local assistant flow in separate temporary state.
 
+## Start the private ChatGPT demo
+
+From `app/`, stop any demo using port 8766 and run `make demo-chatgpt` in your terminal. This mode is only for you playing the buyer. It requires an eligible ChatGPT account, a local browser, and `openssl` to verify the sign-in. It needs no API key.
+
+1. Approve the message-sharing prompt in the terminal.
+2. Authorize Fretline on OpenAI's sign-in page, then return to the terminal and pick a model. Set `FRETLINE_CHATGPT_MODEL` to an eligible model slug if you already know which one you want.
+3. Open `http://127.0.0.1:8766/` in the same browser. The shopping sidebar has no sign-in button. Other browser sessions use the local assistant.
+
+The launcher saves the registration ID under `data/.chatgpt-operator/` and keeps the session credentials in memory. Stop the demo to end the local session. If the token expires, the plan reaches its limit, or the model fails, the local assistant takes over. Run `make demo-assistant` to skip sign-in entirely.
+
+Only the current message goes to the [plan-usage Responses API](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference), and only when the local assistant cannot classify it. Fretline resolves products, prices, evidence, and cart actions locally. Tests use fake OpenAI responses. They do not establish eligibility for any live account.
+
 ## Verify review counts before reintroducing them
 
 The catalog classes, included items and short names were confirmed by the user on 2026-11-30 in `Amazon4U/data/reports/fretline-catalog-draft-v3/review.md` in the main checkout. Pros and cons stay deferred. The local `data/p1-review-v1/` packet contains the draft audit, proposed keyword file, and 50 reviews for human labeling. Keep the review text local. The audit checks the draft scores and totals, not whether each listing is classified correctly.
