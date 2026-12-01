@@ -11,6 +11,10 @@ positive pairs, and each negative is the `index(len(pool))`-th item of the accep
 eligible pool, found without building the pool. Given the same generators, the trainer
 draws exactly the triples H-REF's `NegativeSampler.prepare_batch` would.
 
+With `negative_weights` (docs/kg-gnn-v3-negatives-plan.md) each negative is instead drawn
+from the eligible pool with probability proportional to its item's weight, by one
+`index(pool weight)` draw mapped through prefix sums.
+
 The global CPU and CUDA generators are checked unchanged across every epoch, so no
 hidden device randomness can enter. Checkpoints are D2 `amazon4u-checkpoint-payload-v1`
 shaped cores (`payload_core`), captured only at quiescent epoch boundaries; see
@@ -19,6 +23,7 @@ shaped cores (`payload_core`), captured only at quiescent epoch boundaries; see
 
 import bisect
 import copy
+import itertools
 from types import SimpleNamespace
 
 import torch
@@ -64,7 +69,7 @@ def fixture_rng(seed):
 
 class VectorTrainer:
     def __init__(self, model, targets, *, rng, batch_size, validation_frequency,
-                 fingerprint, determinism=None, chunk_users=1024, learning_rate=None):
+                 fingerprint, determinism=None, chunk_users=1024, learning_rate=None, negative_weights=None):
         if type(batch_size) is not int or batch_size < 1:
             raise ValueError('batch_size must be a positive integer')
         self.model, self.targets, self.rng = model, targets, rng
@@ -83,6 +88,12 @@ class VectorTrainer:
                             for p in context.positive_history.get(u, ()))
         self.observed = [sorted(i_map[p] for p in context.all_rated_history.get(u, ()) if p in i_map)
                          for u in self.users]
+        self.negative_prefix = None
+        if negative_weights is not None:
+            if len(negative_weights) != len(self.items) \
+                    or any(type(w) is not int or w < 1 for w in negative_weights):
+                raise ValueError('negative_weights must hold one positive int per item')
+            self.negative_prefix = [0, *itertools.accumulate(negative_weights)]
         self.shuffle_id = rng.role_id('epoch_shuffle')
         self.negative_id = rng.role_id('negative_sampler')
         options = copy.deepcopy(ADAM_OPTIONS)
@@ -102,6 +113,8 @@ class VectorTrainer:
 
     def _negative(self, user):
         """The j-th item of sorted(warm - observed), as NegativeSampler draws pool[j]."""
+        if self.negative_prefix is not None:
+            return self._weighted_negative(user)
         observed = self.observed[user]
         size = len(self.items) - len(observed)
         if size == 0:
@@ -115,6 +128,23 @@ class VectorTrainer:
             else:
                 hi = mid
         return lo
+
+    def _weighted_negative(self, user):
+        """An eligible item drawn with probability weight / pool weight.
+
+        `target` is a position on the eligible items' weights laid end to end. Each observed
+        item that starts at or before it shifts it past that item's span, so one bisect on
+        the full prefix sums lands on the eligible item that holds it."""
+        prefix, observed = self.negative_prefix, self.observed[user]
+        total = prefix[-1] - sum(prefix[o + 1] - prefix[o] for o in observed)
+        if total == 0:
+            return None
+        target = self.rng.index(self.negative_id, total)
+        for o in observed:
+            if prefix[o] > target:
+                break
+            target += prefix[o + 1] - prefix[o]
+        return bisect.bisect_right(prefix, target) - 1
 
     def sample_epoch(self):
         """Shuffled positives, one eligible negative each, the skip count and the order."""

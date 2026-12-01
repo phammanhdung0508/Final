@@ -26,9 +26,16 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from scripts.differentiable_models import NODE_TYPES, RELATION_SCHEMAS, build_hetero_graph, validate_brand_id
-from scripts.vectorized_models import SupervisionIndex, _check_finite, bpr_with_endpoint_penalty
+from scripts.vectorized_models import RankingLoss, SupervisionIndex, _check_finite, bpr_with_endpoint_penalty, \
+    ranking_loss, scoring_tables
 
 EMBEDDING_DIM = 64
+# How a user scores a product (docs/kg-gnn-v3-hillclimb.md, round 2). `user_vector` is the dot
+# product of the two final representations; the other two pool the product's closeness to each
+# of the user's training positives.
+SCORING_RULES = ('user_vector', 'item_attention', 'item_softmax')
+# Largest history-by-product logit matrix one `score_users` sub-chunk builds.
+SCORE_ENTRIES = 2 ** 24
 
 
 @dataclass(frozen=True)
@@ -81,12 +88,36 @@ class Design:
     layer_mean: bool = False
     attention: bool = False
     time_rate: Optional[float] = None
+    # Hill-climb switches (docs/kg-gnn-v3-hillclimb.md).
+    product_ids: bool = True
+    product_id_dropout: Optional[float] = None
+    layers: int = 2
+    scoring: str = 'user_vector'
+    # Purchase messages at weight 1, the fact relations' messages averaged as one added group.
+    buyers_full_weight: bool = False
 
     def __post_init__(self):
+        if self.buyers_full_weight and (self.matrices or self.attention or self.scoring != 'user_vector'):
+            raise ValueError('buyers_full_weight is defined only for the no-matrices user-vector design without attention')
+        if self.scoring not in SCORING_RULES:
+            raise ValueError(f'scoring must be one of {SCORING_RULES}')
+        if self.scoring != 'user_vector' and (
+                self.matrices or self.attention or self.time_rate is not None
+                or self.product_id_dropout is not None or not self.product_ids or self.layers != 2):
+            raise ValueError('history scoring is defined only for the plain two-layer no-matrices design')
         if self.attention and self.matrices:
             raise ValueError('attention is defined only for the no-matrices design')
         if self.time_rate is not None and (self.matrices or self.attention):
             raise ValueError('time is defined only for the no-matrices design without attention')
+        if self.product_id_dropout is not None and not 0.0 < self.product_id_dropout < 1.0:
+            raise ValueError('product ID dropout must lie strictly between 0 and 1')
+        if self.product_id_dropout is not None and not self.product_ids:
+            raise ValueError('product ID dropout needs trained product IDs')
+        if type(self.layers) is not int or self.layers < 1:
+            raise ValueError('layers must be an integer of at least 1')
+        # Matrices and attention have one parameter set per layer, fixed at two.
+        if self.layers != 2 and (self.matrices or self.attention):
+            raise ValueError('layers other than 2 are defined only for the no-matrices design without attention')
 
 
 DESIGNS = {'frozen': Design(), 'no_matrices': Design(matrices=False),
@@ -97,7 +128,17 @@ DESIGNS = {'frozen': Design(), 'no_matrices': Design(matrices=False),
 ATTENTION_DESIGNS = {'no_matrices_attention': Design(matrices=False, attention=True)}
 # Time KG + GNN (docs/time-gnn-plan.md): users take a recency-weighted mean of their products.
 TIME_DESIGNS = {'no_matrices_time': Design(matrices=False, time_rate=0.5)}
-ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS | TIME_DESIGNS
+# Hill-climb candidates (docs/kg-gnn-v3-hillclimb.md), each one switch off `no_matrices`.
+HILLCLIMB_DESIGNS = {'no_product_ids': Design(matrices=False, product_ids=False),
+                     'product_id_dropout': Design(matrices=False, product_id_dropout=0.5),
+                     'three_layers': Design(matrices=False, layers=3)}
+# Round 2: score each candidate against each past purchase instead of one user vector.
+ROUND2_DESIGNS = {'item_attention': Design(matrices=False, scoring='item_attention'),
+                  'item_softmax': Design(matrices=False, scoring='item_softmax')}
+# Round 3: facts add to the buyers' message instead of sharing its weight.
+ROUND3_DESIGNS = {'buyers_full_weight': Design(matrices=False, buyers_full_weight=True)}
+ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS | TIME_DESIGNS | HILLCLIMB_DESIGNS | ROUND2_DESIGNS | ROUND3_DESIGNS
+PURCHASE_RELATIONS = frozenset({'rated', 'rated_by'})
 BUYER_BUCKETS = ((1, 2), (3, 9), (10, None))
 
 
@@ -112,6 +153,16 @@ def recency_weights(users, times, rate):
     size = torch.repeat_interleave(per_user, per_user)
     later = size - 1 - (torch.arange(len(owner), device=owner.device) - first)
     return torch.pow(torch.tensor(rate, dtype=torch.float32, device=owner.device), later.to(torch.float32))[inverse]
+
+
+def history_csr(graph, device):
+    """Each user's condition-positive training products as CSR rows over product indices, in user order."""
+    products = graph.node_to_idx['Product']
+    rows = [sorted(products[p] for p in graph.context.positive_history.get(u, ())) for u in graph.users]
+    lengths = torch.tensor([len(r) for r in rows], dtype=torch.long)
+    ptr = torch.cat([torch.zeros(1, dtype=torch.long), torch.cumsum(lengths, 0)])
+    idx = torch.tensor([i for r in rows for i in r], dtype=torch.long)
+    return ptr.to(device), idx.to(device)
 
 
 class VariantGraph:
@@ -198,11 +249,21 @@ def build_variant_graph(schema, context, product_categories=None, product_brands
 class SchemaHeteroGNN(nn.Module):
     """`VectorHeteroGNN` over a `GraphSchema`: same operator, losses and masking."""
 
-    def __init__(self, graph: VariantGraph, init_seed: int, device, design: Design = Design()):
+    def __init__(self, graph: VariantGraph, init_seed: int, device, design: Design = Design(),
+                 fact_penalty: Optional[float] = None, loss: RankingLoss = RankingLoss()):
+        """`fact_penalty` adds that coefficient times the mean squared row norm of every fact
+        table (every node table but User and Product) to each batch loss."""
         super().__init__()
+        if loss != RankingLoss() and (design.scoring != 'user_vector' or fact_penalty is not None):
+            raise ValueError('a non-BPR loss is defined only for user-vector scoring without the fact penalty')
+        self.loss = loss
         self.graph = graph
         self.design = design
         schema = graph.schema
+        self.fact_types = tuple(t for t in schema.node_types if t not in ('User', 'Product'))
+        if fact_penalty is not None and not sum(len(graph.node_ids[t]) for t in self.fact_types):
+            raise ValueError(f'{schema.name} has no fact rows to penalize')
+        self.fact_penalty = fact_penalty
         self.node_types = schema.node_types
         self.relation_types = schema.relation_types
         self.incoming = {t: [r for r, (_, dst) in self.relation_types.items() if dst == t]
@@ -211,6 +272,11 @@ class SchemaHeteroGNN(nn.Module):
         gen = torch.Generator(device='cpu').manual_seed(init_seed)
         for t in self.node_types:
             table = torch.normal(0.0, 0.1, size=(len(graph.node_ids[t]), EMBEDDING_DIM), generator=gen)
+            if t == 'Product' and not design.product_ids:
+                # Drawn and discarded, so every later table starts as in the design with IDs.
+                setattr(self, PARAMETER_NAMES[t], nn.Parameter(torch.zeros_like(table).to(device),
+                                                               requires_grad=False))
+                continue
             setattr(self, PARAMETER_NAMES[t], nn.Parameter(table.to(device)))
         rel_w = {0: nn.ParameterDict(), 1: nn.ParameterDict()}
         for rel in self.relation_types:
@@ -246,6 +312,16 @@ class SchemaHeteroGNN(nn.Module):
                     params[f'{t}_b'] = nn.Parameter(torch.zeros(EMBEDDING_DIM, device=device))
                     # Zero query: every score starts at 0, so the first weights are equal.
                     params[f'{t}_q'] = nn.Parameter(torch.zeros(EMBEDDING_DIM, device=device))
+        if design.product_id_dropout is not None:
+            # Its own stream, so the init draws and the trainer's streams are untouched.
+            self.dropout_generator = torch.Generator(device='cpu').manual_seed(init_seed)
+        if design.scoring == 'item_attention':
+            # Its own generator, so every other table starts as in `no_matrices`.
+            w = torch.empty(EMBEDDING_DIM, EMBEDDING_DIM, dtype=torch.float32)
+            torch.nn.init.xavier_uniform_(w, gain=1.0, generator=torch.Generator(device='cpu').manual_seed(init_seed))
+            self.history_attention = nn.Parameter(w.to(device))
+        if design.scoring != 'user_vector':
+            self.history_ptr, self.history_idx = history_csr(graph, device)
         for name, value in self.named_parameters():
             _check_finite(value.detach(), name)
         self.counts = {t: len(graph.node_ids[t]) for t in self.node_types}
@@ -289,9 +365,11 @@ class SchemaHeteroGNN(nn.Module):
             users, times = users[keep], times[keep]
         return recency_weights(users, times, self.design.time_rate)
 
-    def forward(self, mask_keys: Optional[torch.Tensor] = None,
-                record: Optional[dict] = None) -> Dict[str, torch.Tensor]:
-        """Node representations; with attention, `record` receives each layer's relation weights."""
+    def forward(self, mask_keys: Optional[torch.Tensor] = None, record: Optional[dict] = None,
+                product_keep: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+        """Node representations; with attention, `record` receives each layer's relation weights.
+
+        `product_keep` (one 0 or 1 per product) multiplies the product ID rows before propagation."""
         edges = self._masked_edges(mask_keys)
         device = self.user_embeddings.device
         stats = {}
@@ -307,10 +385,15 @@ class SchemaHeteroGNN(nn.Module):
             link_weights['rated_by'] = w.unsqueeze(1)
         active = {t: sum((stats[r][1] for r in self.incoming[t]),
                          torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
+        fact_active = {t: sum((stats[r][1] for r in self.incoming[t] if r not in PURCHASE_RELATIONS),
+                              torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
         h = {t: getattr(self, PARAMETER_NAMES[t]) for t in self.node_types}
+        if product_keep is not None:
+            h['Product'] = h['Product'] * product_keep
         layers = [h]
         matrices = self.design.matrices
-        for layer, relu in ((0, self.design.relu), (1, False)):
+        last = self.design.layers - 1
+        for layer, relu in ((i, self.design.relu and i < last) for i in range(self.design.layers)):
             if matrices:
                 rel_w = getattr(self, f'relation_weights_l{layer}')
                 self_w = getattr(self, f'self_weights_l{layer}')
@@ -323,6 +406,7 @@ class SchemaHeteroGNN(nn.Module):
                     continue
                 z = F.linear(h[t], self_w[t], self_b[t]) if matrices else h[t]
                 messages = torch.zeros_like(z)
+                purchases = torch.zeros_like(z)
                 for rel in self.incoming[t]:
                     src, dst = edges[rel]
                     sent = h[self.relation_types[rel][0]].index_select(0, src)
@@ -330,9 +414,13 @@ class SchemaHeteroGNN(nn.Module):
                         sent = sent * link_weights[rel]
                     total = torch.zeros_like(z).index_add(0, dst, sent)
                     denom, is_active = stats[rel]
-                    mean = total / denom
-                    messages = messages + (F.linear(mean, rel_w[rel]) if matrices else mean) * is_active
-                z = z + messages / active[t].clamp(min=1.0)
+                    mean = (F.linear(total / denom, rel_w[rel]) if matrices else total / denom) * is_active
+                    if self.design.buyers_full_weight and rel in PURCHASE_RELATIONS:
+                        purchases = purchases + mean
+                    else:
+                        messages = messages + mean
+                divisor = fact_active[t] if self.design.buyers_full_weight else active[t]
+                z = z + purchases + messages / divisor.clamp(min=1.0)
                 nxt[t] = F.relu(z) if relu else z
             h = nxt
             layers.append(h)
@@ -384,16 +472,110 @@ class SchemaHeteroGNN(nn.Module):
                 for name, sel in groups.items()}
         return summary
 
+    @property
+    def scores_by_history(self):
+        return self.design.scoring != 'user_vector'
+
     def representations(self):
+        if self.scores_by_history:
+            raise ValueError(f'{self.design.scoring} scoring has no user table; use score_users')
         h = self.forward(None)
-        return h['User'], h['Product']
+        return scoring_tables(self.loss, h['User'], h['Product'])
+
+    def _gather_history(self, users):
+        """Every history entry of `users`: its position in `users` and its product index, grouped by user."""
+        start = self.history_ptr.index_select(0, users)
+        length = self.history_ptr.index_select(0, users + 1) - start
+        segment = torch.repeat_interleave(torch.arange(len(users), device=users.device), length)
+        first = (torch.cumsum(length, 0) - length).index_select(0, segment)
+        offset = torch.arange(len(segment), device=users.device) - first
+        return segment, self.history_idx.index_select(0, start.index_select(0, segment) + offset)
+
+    def _pool(self, history, segment, n_segments, against):
+        """Each segment's score per candidate column; `against` maps history vectors [E, d] to logits [E, K].
+
+        Every segment must hold at least one entry. The segment maximum only shifts the
+        exponent, so it is detached without changing the value or the gradient."""
+        logits = against(history)
+        key = against(history @ self.history_attention) if self.design.scoring == 'item_attention' else logits
+        top = torch.zeros(n_segments, key.shape[1], device=key.device).scatter_reduce(
+            0, segment.unsqueeze(1).expand_as(key), key.detach(), 'amax', include_self=False)
+        weights = torch.exp(key - top.index_select(0, segment))
+        total = torch.zeros_like(top).index_add(0, segment, weights)
+        if self.design.scoring == 'item_softmax':
+            count = torch.bincount(segment, minlength=n_segments).to(key.dtype).unsqueeze(1)
+            return torch.log(total) + top - torch.log(count)
+        return torch.zeros_like(top).index_add(0, segment, weights * logits) / total
+
+    def score_users(self, user_indices, products=None, max_entries=SCORE_ENTRIES):
+        """Scores [len(user_indices), n_products] of each user against every product, by its full history.
+
+        `products` is an unmasked forward's Product table, computed here if not given. Users are
+        scored in sub-chunks whose logit matrices hold at most `max_entries` values (or one user's
+        history, if longer). A user without positive history scores 0 everywhere."""
+        if products is None:
+            products = self.forward(None)['Product']
+        out = torch.zeros(len(user_indices), self.n_products, device=products.device)
+        lengths = (self.history_ptr.index_select(0, user_indices + 1)
+                   - self.history_ptr.index_select(0, user_indices)).tolist()
+        per_chunk = max(1, max_entries // self.n_products)
+        chunks, rows, used = [], [], 0
+        for row, n in enumerate(lengths):
+            if not n:
+                continue
+            if rows and used + n > per_chunk:
+                chunks.append(rows)
+                rows, used = [], 0
+            rows.append(row)
+            used += n
+        if rows:
+            chunks.append(rows)
+        for rows in chunks:
+            rows = torch.tensor(rows, dtype=torch.long, device=products.device)
+            segment, items = self._gather_history(user_indices.index_select(0, rows))
+            out[rows] = self._pool(products.index_select(0, items), segment, len(rows), lambda a: a @ products.T)
+        return out
+
+    def _history_batch_loss(self, products, users, positives, negatives):
+        """BPR over pairs scored against the user's history minus the positive.
+
+        Pairs left with no history are dropped from the loss and counted."""
+        segment, items = self._gather_history(users)
+        visible = items != positives.index_select(0, segment)
+        segment, items = segment[visible], items[visible]
+        has_history = torch.bincount(segment, minlength=len(users)) > 0
+        kept = has_history.nonzero().squeeze(1)
+        empty = torch.tensor(float(len(users) - len(kept)))
+        if not len(kept):
+            # No pair to rank: a zero loss that still reaches the product table.
+            zero = products.sum() * 0.0
+            return {'total_loss': zero, 'ranking_loss': zero, 'reg_loss': zero, 'empty_history_pairs': empty}
+        segment = (torch.cumsum(has_history.long(), 0) - 1).index_select(0, segment)
+        users, positives, negatives = (t.index_select(0, kept) for t in (users, positives, negatives))
+        n = len(kept)
+        segment = torch.cat([segment, segment + n])
+        candidates = products.index_select(0, torch.cat([positives, negatives])).index_select(0, segment)
+        history = products.index_select(0, torch.cat([items, items]))
+        scores = self._pool(history, segment, 2 * n, lambda a: (a * candidates).sum(dim=-1, keepdim=True)).squeeze(1)
+        loss = bpr_with_endpoint_penalty(scores[:n], scores[n:], self.user_embeddings, self.product_embeddings,
+                                         users, positives, negatives)
+        return {**loss, 'empty_history_pairs': empty}
 
     def compute_batch_loss(self, users, positives, negatives):
         self.supervision.check(users, positives, negatives)
         mask_keys = torch.unique(users * self.n_products + positives)
-        h = self.forward(mask_keys)
-        u = h['User'].index_select(0, users)
-        s_pos = (u * h['Product'].index_select(0, positives)).sum(dim=-1)
-        s_neg = (u * h['Product'].index_select(0, negatives)).sum(dim=-1)
-        return bpr_with_endpoint_penalty(s_pos, s_neg, self.user_embeddings,
-                                         self.product_embeddings, users, positives, negatives)
+        keep = None
+        if self.design.product_id_dropout is not None:
+            draw = torch.rand(self.n_products, 1, generator=self.dropout_generator)
+            keep = (draw >= self.design.product_id_dropout).to(torch.float32).to(self.product_embeddings.device)
+        h = self.forward(mask_keys, product_keep=keep)
+        if self.scores_by_history:
+            loss = self._history_batch_loss(h['Product'], users, positives, negatives)
+        else:
+            loss = ranking_loss(self.loss, h['User'].index_select(0, users), h['Product'], self.user_embeddings,
+                                self.product_embeddings, users, positives, negatives, self.supervision)
+        if self.fact_penalty is None:
+            return loss
+        rows = torch.cat([getattr(self, PARAMETER_NAMES[t]) for t in self.fact_types])
+        penalty = self.fact_penalty * (rows ** 2).sum(dim=1).mean()
+        return {**loss, 'total_loss': loss['total_loss'] + penalty, 'fact_penalty_loss': penalty}

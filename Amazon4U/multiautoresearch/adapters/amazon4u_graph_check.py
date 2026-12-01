@@ -238,6 +238,12 @@ def write_bundle(run, spec, dataset_ref, facts_dir, facts_sha256, out_dir, *, pu
         run_args += ['--stage', spec['stage']]
     if 'design' in spec:
         run_args += ['--design', spec['design']]
+    if 'negatives' in spec:
+        run_args += ['--negatives', spec['negatives']]
+    if 'fact_penalty' in spec:
+        run_args += ['--fact-penalty']
+    if 'loss' in spec:
+        run_args += ['--loss', spec['loss']]
     if with_facts:
         run_args += ['--facts-sha256', facts_sha256]
     kernel = kernel_template.format(run=run, sources=json.dumps(_packed(sources), sort_keys=True),

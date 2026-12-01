@@ -15,6 +15,7 @@ implementations under `torch.use_deterministic_algorithms(True)`. Sparse matrix
 products are avoided for that reason. See docs/gpu-ready-design.md.
 """
 
+from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
 import torch
@@ -57,12 +58,7 @@ class SupervisionIndex:
             raise ValueError('Batch negative is in the user training observed history')
 
 
-def bpr_with_endpoint_penalty(s_pos, s_neg, user_rows, item_rows, users, positives, negatives):
-    """Mean softplus BPR plus 1e-5 times the mean squared norm of unique base endpoints."""
-    diff = s_neg - s_pos
-    if not torch.isfinite(diff).all():
-        raise ValueError('Score differences s_neg - s_pos contain non-finite values (overflow)')
-    ranking_loss = F.softplus(diff).mean()
+def _endpoint_penalty(user_rows, item_rows, users, positives, negatives):
     unique_users = torch.unique(users)
     unique_items = torch.unique(torch.cat([positives, negatives]))
     n_endpoints = unique_users.numel() + unique_items.numel()
@@ -70,9 +66,66 @@ def bpr_with_endpoint_penalty(s_pos, s_neg, user_rows, item_rows, users, positiv
     sq_i = (item_rows.index_select(0, unique_items) ** 2).sum()
     if not torch.isfinite(sq_u) or not torch.isfinite(sq_i):
         raise ValueError('Squared base norm overflow in endpoint regularization')
-    reg_loss = (REG_COEFFICIENT / float(n_endpoints)) * (sq_u + sq_i)
+    return (REG_COEFFICIENT / float(n_endpoints)) * (sq_u + sq_i)
+
+
+def bpr_with_endpoint_penalty(s_pos, s_neg, user_rows, item_rows, users, positives, negatives):
+    """Mean softplus BPR plus 1e-5 times the mean squared norm of unique base endpoints."""
+    diff = s_neg - s_pos
+    if not torch.isfinite(diff).all():
+        raise ValueError('Score differences s_neg - s_pos contain non-finite values (overflow)')
+    ranking_loss = F.softplus(diff).mean()
+    reg_loss = _endpoint_penalty(user_rows, item_rows, users, positives, negatives)
     return {'total_loss': ranking_loss + reg_loss, 'ranking_loss': ranking_loss,
             'reg_loss': reg_loss}
+
+
+@dataclass(frozen=True)
+class RankingLoss:
+    """`bpr`: one negative per pair (the protocol recipe). `softmax`: each positive against
+    every negative in the batch, all uniform draws (docs/kg-gnn-v3-hillclimb.md, round 4)."""
+    kind: str = 'bpr'
+    temperature: float = 1.0
+    cosine: bool = False
+
+    def __post_init__(self):
+        if self.kind not in ('bpr', 'softmax') or not self.temperature > 0:
+            raise ValueError('loss kind must be bpr or softmax with a positive temperature')
+        if self.kind == 'bpr' and (self.temperature != 1.0 or self.cosine):
+            raise ValueError('bpr takes no temperature or cosine')
+
+
+LOSSES = {'bpr': RankingLoss(), 'softmax_dot': RankingLoss('softmax'),
+          'softmax_cos': RankingLoss('softmax', temperature=0.1, cosine=True)}
+
+
+def scoring_tables(loss, user_table, item_table):
+    """The tables scores are dot products of: unit rows under a cosine loss."""
+    if loss.cosine:
+        return F.normalize(user_table, dim=-1), F.normalize(item_table, dim=-1)
+    return user_table, item_table
+
+
+def ranking_loss(loss, user_vectors, item_table, user_rows, item_rows, users, positives, negatives, supervision):
+    """Batch loss for `user_vectors` (one row per pair) against the propagated `item_table`.
+
+    Softmax: the logits of pair b are its positive and every batch negative, over the
+    temperature; a negative the user has rated is masked out, so no rated item is pushed down.
+    The endpoint penalty is BPR's."""
+    if loss.kind == 'bpr':
+        s_pos = (user_vectors * item_table.index_select(0, positives)).sum(dim=-1)
+        s_neg = (user_vectors * item_table.index_select(0, negatives)).sum(dim=-1)
+        return bpr_with_endpoint_penalty(s_pos, s_neg, user_rows, item_rows, users, positives, negatives)
+    u, items = scoring_tables(loss, user_vectors, item_table)
+    pos = (u * items.index_select(0, positives)).sum(dim=-1, keepdim=True) / loss.temperature
+    neg = (u @ items.index_select(0, negatives).T) / loss.temperature
+    rated = torch.isin(users.unsqueeze(1) * supervision.n_items + negatives.unsqueeze(0), supervision.observed)
+    logits = torch.cat([pos, neg.masked_fill(rated, float('-inf'))], dim=1)
+    if not torch.isfinite(pos).all() or not torch.isfinite(neg).all():
+        raise ValueError('Softmax logits contain non-finite values (overflow)')
+    ranking = (torch.logsumexp(logits, dim=1, keepdim=True) - pos).mean()
+    reg_loss = _endpoint_penalty(user_rows, item_rows, users, positives, negatives)
+    return {'total_loss': ranking + reg_loss, 'ranking_loss': ranking, 'reg_loss': reg_loss}
 
 
 def _check_finite(tensor, name):
@@ -84,8 +137,9 @@ class VectorLightGCN(nn.Module):
     """Option B LightGCN: 3 layers, mean of layers 0..3, symmetric degree weights."""
 
     def __init__(self, graph: LightGCNGraph, user_embeddings: torch.Tensor,
-                 item_embeddings: torch.Tensor, device):
+                 item_embeddings: torch.Tensor, device, loss: RankingLoss = RankingLoss()):
         super().__init__()
+        self.loss = loss
         if graph.config.embedding_dimension != 64 or graph.config.propagation_layers != 3:
             raise ValueError('LightGCN must be 64d with 3 propagation layers')
         self.graph = graph
@@ -130,16 +184,13 @@ class VectorLightGCN(nn.Module):
         return prop_u, prop_i
 
     def representations(self):
-        return self.forward()
+        return scoring_tables(self.loss, *self.forward())
 
     def compute_batch_loss(self, users, positives, negatives):
         self.supervision.check(users, positives, negatives)
         prop_u, prop_i = self.forward()
-        u = prop_u.index_select(0, users)
-        s_pos = (u * prop_i.index_select(0, positives)).sum(dim=-1)
-        s_neg = (u * prop_i.index_select(0, negatives)).sum(dim=-1)
-        return bpr_with_endpoint_penalty(s_pos, s_neg, self.user_embeddings,
-                                         self.item_embeddings, users, positives, negatives)
+        return ranking_loss(self.loss, prop_u.index_select(0, users), prop_i, self.user_embeddings,
+                            self.item_embeddings, users, positives, negatives, self.supervision)
 
 
 class VectorHeteroGNN(nn.Module):
