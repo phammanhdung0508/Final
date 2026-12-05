@@ -1,0 +1,2820 @@
+{
+ "split": "validation",
+ "condition": "all_ratings",
+ "test_execution": "not_run_test_split_not_loaded",
+ "methods": {
+  "KG + GNN (combined)": {
+   "runs": {
+    "42": {
+     "run": "runs-vast/run-78",
+     "overall": {
+      "NDCG@5": 0.027133976084986064,
+      "NDCG@10": 0.03449134646302763,
+      "NDCG@20": 0.04223457098771073,
+      "HitRate@10": 0.06371891175906723,
+      "CatalogCoverage@10": 0.31507574523538034,
+      "CatalogCoverage@5": 0.2227154259651409,
+      "CatalogCoverage@20": 0.4369196937611989
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.02115118044784646
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04308669052268203
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03714409417826708
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029989465252166093
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.4067574917331788,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5742834222882849,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.3805823240419818,
+         "users": 15951
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.48870981623598686,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.19257198014642518,
+         "users": 40634
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.3751964297209807,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.46911261388184466,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5673951347797502,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.2275331875174312,
+         "users": 52360
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.3939885640941104,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.027133976084986064,
+    "NDCG@10": 0.03449134646302763,
+    "NDCG@20": 0.04223457098771073,
+    "HitRate@10": 0.06371891175906723,
+    "CatalogCoverage@10": 0.31507574523538034,
+    "CatalogCoverage@5": 0.2227154259651409,
+    "CatalogCoverage@20": 0.4369196937611989
+   },
+   "min": {
+    "NDCG@5": 0.027133976084986064,
+    "NDCG@10": 0.03449134646302763,
+    "NDCG@20": 0.04223457098771073,
+    "HitRate@10": 0.06371891175906723,
+    "CatalogCoverage@10": 0.31507574523538034,
+    "CatalogCoverage@5": 0.2227154259651409,
+    "CatalogCoverage@20": 0.4369196937611989
+   },
+   "max": {
+    "NDCG@5": 0.027133976084986064,
+    "NDCG@10": 0.03449134646302763,
+    "NDCG@20": 0.04223457098771073,
+    "HitRate@10": 0.06371891175906723,
+    "CatalogCoverage@10": 0.31507574523538034,
+    "CatalogCoverage@5": 0.2227154259651409,
+    "CatalogCoverage@20": 0.4369196937611989
+   }
+  },
+  "KG + GNN (run 19 design)": {
+   "runs": {
+    "42": {
+     "run": "runs/run-19",
+     "overall": {
+      "NDCG@5": 0.02706498375607904,
+      "NDCG@10": 0.03458880702897092,
+      "NDCG@20": 0.04224337004756354,
+      "HitRate@10": 0.06370148317269986,
+      "CatalogCoverage@10": 0.2969946245316827,
+      "CatalogCoverage@5": 0.20923603192702395,
+      "CatalogCoverage@20": 0.4149698647988272
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.02151902182912828
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04328801019244456
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03742438165607133
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029515953559724736
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.4016753989417252,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5677216148498195,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.385802040631497,
+         "users": 15949
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.5009472517981889,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.18907362603699746,
+         "users": 40624
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.3634443283396789,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.4867064900911055,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5883346482577252,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.22498947064880817,
+         "users": 52348
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.3868380395129153,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    },
+    "2026": {
+     "run": "runs/run-27",
+     "overall": {
+      "NDCG@5": 0.027172421384300573,
+      "NDCG@10": 0.03447332644188583,
+      "NDCG@20": 0.042492461832761834,
+      "HitRate@10": 0.06375376893180194,
+      "CatalogCoverage@10": 0.2607102133898029,
+      "CatalogCoverage@5": 0.1826030298094152,
+      "CatalogCoverage@20": 0.37066297442580226
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.022421501596397265
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04230922503382984
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03640004706225198
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.030926604361114135
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.3953067445032867,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5591329596423101,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.38056257064845334,
+         "users": 15952
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.494753711050019,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.1843378040277265,
+         "users": 40635
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.3570082350083074,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.48466290973983284,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5829381985535832,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.21988464917306444,
+         "users": 52362
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.3803921054800608,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    },
+    "3407": {
+     "run": "runs/run-28",
+     "overall": {
+      "NDCG@5": 0.02716108967854792,
+      "NDCG@10": 0.03436253230247628,
+      "NDCG@20": 0.04243478808390465,
+      "HitRate@10": 0.06324833992714851,
+      "CatalogCoverage@10": 0.22890535917901939,
+      "CatalogCoverage@5": 0.15515556279524353,
+      "CatalogCoverage@20": 0.32509366346310475
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.021652066302980773
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04229206477502501
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.036768015507904483
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.03056357187856196
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.39328472417602206,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5621006744309636,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.36695121866271013,
+         "users": 15951
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.49192680582544557,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.1779844346900117,
+         "users": 40649
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.3552961878552116,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.4674686766225227,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5833392504930967,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.21218277834602414,
+         "users": 52375
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.3781774775307474,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.027132831606309176,
+    "NDCG@10": 0.03447488859111101,
+    "NDCG@20": 0.042390206654743336,
+    "HitRate@10": 0.0635678640105501,
+    "CatalogCoverage@10": 0.26220339903350165,
+    "CatalogCoverage@5": 0.18233154151056088,
+    "CatalogCoverage@20": 0.37024216756257805
+   },
+   "min": {
+    "NDCG@5": 0.02706498375607904,
+    "NDCG@10": 0.03436253230247628,
+    "NDCG@20": 0.04224337004756354,
+    "HitRate@10": 0.06324833992714851,
+    "CatalogCoverage@10": 0.22890535917901939,
+    "CatalogCoverage@5": 0.15515556279524353,
+    "CatalogCoverage@20": 0.32509366346310475
+   },
+   "max": {
+    "NDCG@5": 0.027172421384300573,
+    "NDCG@10": 0.03458880702897092,
+    "NDCG@20": 0.042492461832761834,
+    "HitRate@10": 0.06375376893180194,
+    "CatalogCoverage@10": 0.2969946245316827,
+    "CatalogCoverage@5": 0.20923603192702395,
+    "CatalogCoverage@20": 0.4149698647988272
+   }
+  },
+  "KG + GNN without facts": {
+   "runs": {
+    "42": {
+     "run": "runs/run-41",
+     "overall": {
+      "NDCG@5": 0.026706550637619276,
+      "NDCG@10": 0.03353733889033185,
+      "NDCG@20": 0.04069870085349855,
+      "HitRate@10": 0.06138348118584102,
+      "CatalogCoverage@10": 0.15527773252972796,
+      "CatalogCoverage@5": 0.10221534451865125,
+      "CatalogCoverage@20": 0.22886463593419124
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.019449481114408997
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04251960054031468
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03658960267834808
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.02857817925380842
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.2475148011578114,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4119466112603607,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.21838672429627107,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.34288686807178625,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.10340926650418268,
+         "users": 40678
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.2107855962650285,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.28820663097586174,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.43604602235371465,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.12351128763276228,
+         "users": 52406
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.23252864053257266,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    },
+    "2026": {
+     "run": "runs/run-42",
+     "overall": {
+      "NDCG@5": 0.02643472963895464,
+      "NDCG@10": 0.03304588043508575,
+      "NDCG@20": 0.040204280189430855,
+      "HitRate@10": 0.06058176621294247,
+      "CatalogCoverage@10": 0.12787098876038444,
+      "CatalogCoverage@5": 0.0845821795080632,
+      "CatalogCoverage@20": 0.18985176738882553
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.02000665377838953
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.03995950080696141
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.035873715926034215
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.030238485645001666
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.2459289588688128,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4078141896910742,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.2210404521615579,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.3400947376171472,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.10451922258980127,
+         "users": 40678
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.20966431353344736,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.28989208227669766,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.43263247863247867,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.12504478918868492,
+         "users": 52406
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.23108808042582876,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    },
+    "3407": {
+     "run": "runs/run-43",
+     "overall": {
+      "NDCG@5": 0.02622255355793871,
+      "NDCG@10": 0.032879657849314736,
+      "NDCG@20": 0.040161275039349756,
+      "HitRate@10": 0.06032033741743207,
+      "CatalogCoverage@10": 0.1589428245642613,
+      "CatalogCoverage@5": 0.10579899006352826,
+      "CatalogCoverage@20": 0.23261117445838084
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.020689987218934384
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.040697547128473274
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03532360709709322
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.028786208740462164
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.25951640929070907,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4258674248931669,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.22353244500959663,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.3601532627092083,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.10485730167314808,
+         "users": 40678
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.22075965662111374,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.295039729501268,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.4570644312952005,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.12565079486233552,
+         "users": 52406
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.24381351207199717,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.026454611278170875,
+    "NDCG@10": 0.033154292391577446,
+    "NDCG@20": 0.04035475202742639,
+    "HitRate@10": 0.06076186160540519,
+    "CatalogCoverage@10": 0.14736384861812457,
+    "CatalogCoverage@5": 0.09753217136341423,
+    "CatalogCoverage@20": 0.2171091925937992
+   },
+   "min": {
+    "NDCG@5": 0.02622255355793871,
+    "NDCG@10": 0.032879657849314736,
+    "NDCG@20": 0.040161275039349756,
+    "HitRate@10": 0.06032033741743207,
+    "CatalogCoverage@10": 0.12787098876038444,
+    "CatalogCoverage@5": 0.0845821795080632,
+    "CatalogCoverage@20": 0.18985176738882553
+   },
+   "max": {
+    "NDCG@5": 0.026706550637619276,
+    "NDCG@10": 0.03353733889033185,
+    "NDCG@20": 0.04069870085349855,
+    "HitRate@10": 0.06138348118584102,
+    "CatalogCoverage@10": 0.1589428245642613,
+    "CatalogCoverage@5": 0.10579899006352826,
+    "CatalogCoverage@20": 0.23261117445838084
+   }
+  },
+  "LightGCN": {
+   "runs": {
+    "42": {
+     "run": "runs/run-21",
+     "overall": {
+      "NDCG@5": 0.025679530688276737,
+      "NDCG@10": 0.032587269004290556,
+      "NDCG@20": 0.04005314536156212,
+      "HitRate@10": 0.060285480244697355,
+      "CatalogCoverage@10": 0.1723814953575501,
+      "CatalogCoverage@5": 0.12660856817071184,
+      "CatalogCoverage@20": 0.23415865776185046
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.01901048464084744
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.0405975740147028
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03564320596993152
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.028483672786231186
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.2568424353434026,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.42444026573337973,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.22731844236890308,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.3532183079462588,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.10967650671898876,
+         "users": 40676
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.21972664991386023,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.297695782849629,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.447241288625904,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.1303306620844404,
+         "users": 52404
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.24170781848761982,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    },
+    "2026": {
+     "run": "runs/run-29",
+     "overall": {
+      "NDCG@5": 0.026019059322421146,
+      "NDCG@10": 0.03306120053357474,
+      "NDCG@20": 0.0404152435779591,
+      "HitRate@10": 0.061418338358575734,
+      "CatalogCoverage@10": 0.17474344355758267,
+      "CatalogCoverage@5": 0.12632350545691481,
+      "CatalogCoverage@20": 0.23550252484117934
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.01887339818734677
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04071754193947071
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03611940375142025
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029860233309212093
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.26160529452789416,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4314131457464152,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.23323818777181782,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.3588025937301936,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.11155197185483826,
+         "users": 40678
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.22417316546806695,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.30355546163238467,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.45556673241288625,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.1331152557958649,
+         "users": 52406
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.24618749133960227,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    },
+    "3407": {
+     "run": "runs/run-30",
+     "overall": {
+      "NDCG@5": 0.027200299303685827,
+      "NDCG@10": 0.03395379582635657,
+      "NDCG@20": 0.0414594514309367,
+      "HitRate@10": 0.062115481813270125,
+      "CatalogCoverage@10": 0.20695553021664767,
+      "CatalogCoverage@5": 0.15458543736764946,
+      "CatalogCoverage@20": 0.2745561166313732
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.019848291772293854
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04191719577263342
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.037551881991830995
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029598367543022534
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.2698323342327037,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4377455252104502,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.2473895540372065,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.36968789270864116,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.11678126348800488,
+         "users": 40674
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.23137646989399596,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.324736733352118,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.46383497698882314,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.13977622930907158,
+         "users": 52402
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.2544112557098898,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.026299629771461237,
+    "NDCG@10": 0.03320075512140729,
+    "NDCG@20": 0.040642613456819306,
+    "HitRate@10": 0.061273100138847736,
+    "CatalogCoverage@10": 0.1846934897105935,
+    "CatalogCoverage@5": 0.1358391703317587,
+    "CatalogCoverage@20": 0.2480724330781343
+   },
+   "min": {
+    "NDCG@5": 0.025679530688276737,
+    "NDCG@10": 0.032587269004290556,
+    "NDCG@20": 0.04005314536156212,
+    "HitRate@10": 0.060285480244697355,
+    "CatalogCoverage@10": 0.1723814953575501,
+    "CatalogCoverage@5": 0.12632350545691481,
+    "CatalogCoverage@20": 0.23415865776185046
+   },
+   "max": {
+    "NDCG@5": 0.027200299303685827,
+    "NDCG@10": 0.03395379582635657,
+    "NDCG@20": 0.0414594514309367,
+    "HitRate@10": 0.062115481813270125,
+    "CatalogCoverage@10": 0.20695553021664767,
+    "CatalogCoverage@5": 0.15458543736764946,
+    "CatalogCoverage@20": 0.2745561166313732
+   }
+  },
+  "restart (A)": {
+   "runs": {
+    "42": {
+     "run": "runs-vast/run-67",
+     "overall": {
+      "NDCG@5": 0.026377346179131633,
+      "NDCG@10": 0.03356073621238746,
+      "NDCG@20": 0.04086754462411079,
+      "HitRate@10": 0.06246405354061732,
+      "CatalogCoverage@10": 0.20891024596839877,
+      "CatalogCoverage@5": 0.1489249063365369,
+      "CatalogCoverage@20": 0.2889314220557094
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.02025949521332756
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.041966406673885764
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.036441464310221786
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.028975673680754488
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.27399845798507283,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4455891982601291,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.2458154360179058,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.37406040959604553,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.11756225542303327,
+         "users": 40676
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.2354631085729,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.32625396825396824,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.47066995397764627,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.13978003466353592,
+         "users": 52404
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.25836523495360414,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.026377346179131633,
+    "NDCG@10": 0.03356073621238746,
+    "NDCG@20": 0.04086754462411079,
+    "HitRate@10": 0.06246405354061732,
+    "CatalogCoverage@10": 0.20891024596839877,
+    "CatalogCoverage@5": 0.1489249063365369,
+    "CatalogCoverage@20": 0.2889314220557094
+   },
+   "min": {
+    "NDCG@5": 0.026377346179131633,
+    "NDCG@10": 0.03356073621238746,
+    "NDCG@20": 0.04086754462411079,
+    "HitRate@10": 0.06246405354061732,
+    "CatalogCoverage@10": 0.20891024596839877,
+    "CatalogCoverage@5": 0.1489249063365369,
+    "CatalogCoverage@20": 0.2889314220557094
+   },
+   "max": {
+    "NDCG@5": 0.026377346179131633,
+    "NDCG@10": 0.03356073621238746,
+    "NDCG@20": 0.04086754462411079,
+    "HitRate@10": 0.06246405354061732,
+    "CatalogCoverage@10": 0.20891024596839877,
+    "CatalogCoverage@5": 0.1489249063365369,
+    "CatalogCoverage@20": 0.2889314220557094
+   }
+  },
+  "restart + self-links (A)": {
+   "runs": {
+    "42": {
+     "run": "runs-vast/run-68",
+     "overall": {
+      "NDCG@5": 0.02393383418549116,
+      "NDCG@10": 0.03042466380654003,
+      "NDCG@20": 0.03756877345941399,
+      "HitRate@10": 0.056503477002980286,
+      "CatalogCoverage@10": 0.1525085518814139,
+      "CatalogCoverage@5": 0.10429223000488679,
+      "CatalogCoverage@20": 0.219986968561655
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.018658626160936418
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.03700311995663052
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03275994953004066
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.02773897792403104
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.24423727249816102,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4051167632293345,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.21287309348680963,
+         "users": 15952
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.34052554179489547,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.10257152183193285,
+         "users": 40678
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.20715522440790404,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.2831764816380201,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.43735371466140693,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.12158640048583756,
+         "users": 52405
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.22888663718547825,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.02393383418549116,
+    "NDCG@10": 0.03042466380654003,
+    "NDCG@20": 0.03756877345941399,
+    "HitRate@10": 0.056503477002980286,
+    "CatalogCoverage@10": 0.1525085518814139,
+    "CatalogCoverage@5": 0.10429223000488679,
+    "CatalogCoverage@20": 0.219986968561655
+   },
+   "min": {
+    "NDCG@5": 0.02393383418549116,
+    "NDCG@10": 0.03042466380654003,
+    "NDCG@20": 0.03756877345941399,
+    "HitRate@10": 0.056503477002980286,
+    "CatalogCoverage@10": 0.1525085518814139,
+    "CatalogCoverage@5": 0.10429223000488679,
+    "CatalogCoverage@20": 0.219986968561655
+   },
+   "max": {
+    "NDCG@5": 0.02393383418549116,
+    "NDCG@10": 0.03042466380654003,
+    "NDCG@20": 0.03756877345941399,
+    "HitRate@10": 0.056503477002980286,
+    "CatalogCoverage@10": 0.1525085518814139,
+    "CatalogCoverage@5": 0.10429223000488679,
+    "CatalogCoverage@20": 0.219986968561655
+   }
+  },
+  "link attention (A2)": {
+   "runs": {
+    "42": {
+     "run": "runs-vast/run-69",
+     "overall": {
+      "NDCG@5": 0.027033272553038657,
+      "NDCG@10": 0.034296367052083,
+      "NDCG@20": 0.042174026820806815,
+      "HitRate@10": 0.06281262526796451,
+      "CatalogCoverage@10": 0.30326600423521743,
+      "CatalogCoverage@5": 0.21461150024433948,
+      "CatalogCoverage@20": 0.4218928164196123
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.021424384337209182
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.042899935219377607
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.037194824940317436
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029116849620834436
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.40553570633219277,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5712830911451439,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.3903512962133652,
+         "users": 15950
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.5049296345713947,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.1903202738505545,
+         "users": 40620
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.3672576226802038,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.49178322532168683,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5913826429980277,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.226939126400393,
+         "users": 52345
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.39076291683390196,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.027033272553038657,
+    "NDCG@10": 0.034296367052083,
+    "NDCG@20": 0.042174026820806815,
+    "HitRate@10": 0.06281262526796451,
+    "CatalogCoverage@10": 0.30326600423521743,
+    "CatalogCoverage@5": 0.21461150024433948,
+    "CatalogCoverage@20": 0.4218928164196123
+   },
+   "min": {
+    "NDCG@5": 0.027033272553038657,
+    "NDCG@10": 0.034296367052083,
+    "NDCG@20": 0.042174026820806815,
+    "HitRate@10": 0.06281262526796451,
+    "CatalogCoverage@10": 0.30326600423521743,
+    "CatalogCoverage@5": 0.21461150024433948,
+    "CatalogCoverage@20": 0.4218928164196123
+   },
+   "max": {
+    "NDCG@5": 0.027033272553038657,
+    "NDCG@10": 0.034296367052083,
+    "NDCG@20": 0.042174026820806815,
+    "HitRate@10": 0.06281262526796451,
+    "CatalogCoverage@10": 0.30326600423521743,
+    "CatalogCoverage@5": 0.21461150024433948,
+    "CatalogCoverage@20": 0.4218928164196123
+   }
+  },
+  "user facts (B)": {
+   "runs": {
+    "42": {
+     "run": "runs-vast/run-73",
+     "overall": {
+      "NDCG@5": 0.026785349437509303,
+      "NDCG@10": 0.034340938459074384,
+      "NDCG@20": 0.042046063752388924,
+      "HitRate@10": 0.06364919741359779,
+      "CatalogCoverage@10": 0.238434598468806,
+      "CatalogCoverage@5": 0.1655807134712494,
+      "CatalogCoverage@20": 0.34549600912200684
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.021102368173059726
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04258839597435971
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.03731206304913434
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029793698968778946
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.39337278003381143,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5600839241762434,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.35848885405781955,
+         "users": 15950
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.47963096456953414,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.1785225159905388,
+         "users": 40654
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.3601534671258744,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.4511970523689274,
+         "users": 4224
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5631084812623274,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.21133438789796177,
+         "users": 52380
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.37988065673289184,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.026785349437509303,
+    "NDCG@10": 0.034340938459074384,
+    "NDCG@20": 0.042046063752388924,
+    "HitRate@10": 0.06364919741359779,
+    "CatalogCoverage@10": 0.238434598468806,
+    "CatalogCoverage@5": 0.1655807134712494,
+    "CatalogCoverage@20": 0.34549600912200684
+   },
+   "min": {
+    "NDCG@5": 0.026785349437509303,
+    "NDCG@10": 0.034340938459074384,
+    "NDCG@20": 0.042046063752388924,
+    "HitRate@10": 0.06364919741359779,
+    "CatalogCoverage@10": 0.238434598468806,
+    "CatalogCoverage@5": 0.1655807134712494,
+    "CatalogCoverage@20": 0.34549600912200684
+   },
+   "max": {
+    "NDCG@5": 0.026785349437509303,
+    "NDCG@10": 0.034340938459074384,
+    "NDCG@20": 0.042046063752388924,
+    "HitRate@10": 0.06364919741359779,
+    "CatalogCoverage@10": 0.238434598468806,
+    "CatalogCoverage@5": 0.1655807134712494,
+    "CatalogCoverage@20": 0.34549600912200684
+   }
+  },
+  "neighbour cap (C)": {
+   "runs": {
+    "42": {
+     "run": "runs-vast/run-75",
+     "overall": {
+      "NDCG@5": 0.027057526648132504,
+      "NDCG@10": 0.03455019942636383,
+      "NDCG@20": 0.042484786960151684,
+      "HitRate@10": 0.06364919741359779,
+      "CatalogCoverage@10": 0.30212575338002934,
+      "CatalogCoverage@5": 0.21375631210294838,
+      "CatalogCoverage@20": 0.4192458055057827
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.021722436662070188
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.04316567870611134
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.037414799495032715
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.029366627850627384
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.3987229549144602,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.5685787347454915,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.3641935861073792,
+         "users": 15950
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.4991344365741031,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.1788830371308215,
+         "users": 40620
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.36005299626932014,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.46224503216690715,
+         "users": 4224
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.5880979618671927,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.2124822078247364,
+         "users": 52346
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.3836697225925289,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.027057526648132504,
+    "NDCG@10": 0.03455019942636383,
+    "NDCG@20": 0.042484786960151684,
+    "HitRate@10": 0.06364919741359779,
+    "CatalogCoverage@10": 0.30212575338002934,
+    "CatalogCoverage@5": 0.21375631210294838,
+    "CatalogCoverage@20": 0.4192458055057827
+   },
+   "min": {
+    "NDCG@5": 0.027057526648132504,
+    "NDCG@10": 0.03455019942636383,
+    "NDCG@20": 0.042484786960151684,
+    "HitRate@10": 0.06364919741359779,
+    "CatalogCoverage@10": 0.30212575338002934,
+    "CatalogCoverage@5": 0.21375631210294838,
+    "CatalogCoverage@20": 0.4192458055057827
+   },
+   "max": {
+    "NDCG@5": 0.027057526648132504,
+    "NDCG@10": 0.03455019942636383,
+    "NDCG@20": 0.042484786960151684,
+    "HitRate@10": 0.06364919741359779,
+    "CatalogCoverage@10": 0.30212575338002934,
+    "CatalogCoverage@5": 0.21375631210294838,
+    "CatalogCoverage@20": 0.4192458055057827
+   }
+  },
+  "KG-only (PPR)": {
+   "runs": {
+    "deterministic": {
+     "overall": {
+      "NDCG@5": 0.026400656985805415,
+      "NDCG@10": 0.032609637238991886,
+      "NDCG@20": 0.039257858982897825,
+      "HitRate@10": 0.058664621712532894,
+      "CatalogCoverage@10": 0.8060351848835315,
+      "CatalogCoverage@5": 0.6426535266330021,
+      "CatalogCoverage@20": 0.9223407721127219
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.022188270271905834
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.03891116708780838
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.034575053324525894
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.02975883017713488
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.2671363739853727,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.4089442744465663,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.271770548207582,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.3325252054895382,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.18473778868942736,
+         "users": 40673
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.24195416007590112,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.314695782849629,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.3971847468770546,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.20075582436176698,
+         "users": 52401
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.256798957228386,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.026400656985805415,
+    "NDCG@10": 0.032609637238991886,
+    "NDCG@20": 0.039257858982897825,
+    "HitRate@10": 0.058664621712532894,
+    "CatalogCoverage@10": 0.8060351848835315,
+    "CatalogCoverage@5": 0.6426535266330021,
+    "CatalogCoverage@20": 0.9223407721127219
+   },
+   "min": {
+    "NDCG@5": 0.026400656985805415,
+    "NDCG@10": 0.032609637238991886,
+    "NDCG@20": 0.039257858982897825,
+    "HitRate@10": 0.058664621712532894,
+    "CatalogCoverage@10": 0.8060351848835315,
+    "CatalogCoverage@5": 0.6426535266330021,
+    "CatalogCoverage@20": 0.9223407721127219
+   },
+   "max": {
+    "NDCG@5": 0.026400656985805415,
+    "NDCG@10": 0.032609637238991886,
+    "NDCG@20": 0.039257858982897825,
+    "HitRate@10": 0.058664621712532894,
+    "CatalogCoverage@10": 0.8060351848835315,
+    "CatalogCoverage@5": 0.6426535266330021,
+    "CatalogCoverage@20": 0.9223407721127219
+   }
+  },
+  "Popularity": {
+   "runs": {
+    "deterministic": {
+     "overall": {
+      "NDCG@5": 0.012079056512707471,
+      "NDCG@10": 0.015658229905134838,
+      "NDCG@20": 0.01954862772366971,
+      "HitRate@10": 0.030029454310960838,
+      "CatalogCoverage@10": 0.0007737416517348102,
+      "CatalogCoverage@5": 0.0004886789379377749,
+      "CatalogCoverage@20": 0.001262420589672585
+     },
+     "RQ2_NDCG@10": {
+      "10+": {
+       "users": 9872,
+       "mean": 0.012954279882947282
+      },
+      "3": {
+       "users": 16952,
+       "mean": 0.017394916587328026
+      },
+      "4-5": {
+       "users": 17266,
+       "mean": 0.015744239448875184
+      },
+      "6-9": {
+       "users": 13287,
+       "mean": 0.015339726194761975
+      }
+     },
+     "RQ": {
+      "RQ1": {
+       "main": {
+        "model": {
+         "mean": 0.09249699356885163,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.21505490801355404,
+         "users": 56367
+        }
+       },
+       "second": {
+        "model": {
+         "mean": 0.20537323317705702,
+         "users": 57377
+        },
+        "actual": {
+         "mean": 0.3647524260648961,
+         "users": 56367
+        }
+       }
+      },
+      "RQ3": {
+       "loyal_2+": {
+        "users": 15953,
+        "model_past_brand": {
+         "mean": 0.09644108338084392,
+         "users": 15953
+        },
+        "actual_past_brand": {
+         "mean": 0.20829398128273374,
+         "users": 11647
+        },
+        "model_same_type": {
+         "mean": 0.14090766626966716,
+         "users": 15953
+        },
+        "actual_same_type": {
+         "mean": 0.29747320061255744,
+         "users": 15672
+        }
+       },
+       "other_2": {
+        "users": 41424,
+        "model_past_brand": {
+         "mean": 0.04848853598177557,
+         "users": 40678
+        },
+        "actual_past_brand": {
+         "mean": 0.10007172376105741,
+         "users": 29279
+        },
+        "model_same_type": {
+         "mean": 0.07385332174584783,
+         "users": 41424
+        },
+        "actual_same_type": {
+         "mean": 0.18331490355080476,
+         "users": 40695
+        }
+       },
+       "loyal_3+": {
+        "users": 4225,
+        "model_past_brand": {
+         "mean": 0.13101127078050157,
+         "users": 4225
+        },
+        "actual_past_brand": {
+         "mean": 0.279658232007887,
+         "users": 3043
+        },
+        "model_same_type": {
+         "mean": 0.19642603550295856,
+         "users": 4225
+        },
+        "actual_same_type": {
+         "mean": 0.3739151398264224,
+         "users": 4148
+        }
+       },
+       "other_3": {
+        "users": 53152,
+        "model_past_brand": {
+         "mean": 0.0564328254549794,
+         "users": 52406
+        },
+        "actual_past_brand": {
+         "mean": 0.118918776232083,
+         "users": 37883
+        },
+        "model_same_type": {
+         "mean": 0.08423577664057796,
+         "users": 53152
+        },
+        "actual_same_type": {
+         "mean": 0.20243589498075412,
+         "users": 52219
+        }
+       }
+      }
+     }
+    }
+   },
+   "mean": {
+    "NDCG@5": 0.012079056512707471,
+    "NDCG@10": 0.015658229905134838,
+    "NDCG@20": 0.01954862772366971,
+    "HitRate@10": 0.030029454310960838,
+    "CatalogCoverage@10": 0.0007737416517348102,
+    "CatalogCoverage@5": 0.0004886789379377749,
+    "CatalogCoverage@20": 0.001262420589672585
+   },
+   "min": {
+    "NDCG@5": 0.012079056512707471,
+    "NDCG@10": 0.015658229905134838,
+    "NDCG@20": 0.01954862772366971,
+    "HitRate@10": 0.030029454310960838,
+    "CatalogCoverage@10": 0.0007737416517348102,
+    "CatalogCoverage@5": 0.0004886789379377749,
+    "CatalogCoverage@20": 0.001262420589672585
+   },
+   "max": {
+    "NDCG@5": 0.012079056512707471,
+    "NDCG@10": 0.015658229905134838,
+    "NDCG@20": 0.01954862772366971,
+    "HitRate@10": 0.030029454310960838,
+    "CatalogCoverage@10": 0.0007737416517348102,
+    "CatalogCoverage@5": 0.0004886789379377749,
+    "CatalogCoverage@20": 0.001262420589672585
+   }
+  }
+ },
+ "contrasts": {
+  "combined minus LightGCN": {
+   "42": {
+    "mean_difference": 0.0019040774587370717,
+    "ci95": [
+     0.0009382092452624352,
+     0.0028539720307168073
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "combined minus KG + GNN without facts": {
+   "42": {
+    "mean_difference": 0.0009540075726957778,
+    "ci95": [
+     6.711871096759188e-05,
+     0.0018341810706891898
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "combined minus run 19 design": {
+   "42": {
+    "mean_difference": -9.746056594329678e-05,
+    "ci95": [
+     -0.0006176375830669752,
+     0.00041019102862648916
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "run 19 design minus KG + GNN without facts": {
+   "42": {
+    "mean_difference": 0.0010514681386390747,
+    "ci95": [
+     0.00018019291344858917,
+     0.0019044003756803081
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   },
+   "2026": {
+    "mean_difference": 0.001427446006800082,
+    "ci95": [
+     0.0006004762095599872,
+     0.0022361400448747946
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   },
+   "3407": {
+    "mean_difference": 0.0014828744531615496,
+    "ci95": [
+     0.0006440948678494998,
+     0.002346891880473069
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "run 19 design minus LightGCN": {
+   "42": {
+    "mean_difference": 0.0020015380246803686,
+    "ci95": [
+     0.0010602921044648953,
+     0.0029507751085653777
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   },
+   "2026": {
+    "mean_difference": 0.0014121259083110938,
+    "ci95": [
+     0.0004810008276346398,
+     0.002311165779717304
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   },
+   "3407": {
+    "mean_difference": 0.0004087364761197127,
+    "ci95": [
+     -0.0005440120323208226,
+     0.0013385988868404308
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "KG-only minus LightGCN": {
+   "42": {
+    "mean_difference": 2.2368234701330517e-05,
+    "ci95": [
+     -0.0010162018838816636,
+     0.0010839133638729014
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   },
+   "2026": {
+    "mean_difference": -0.000451563294582855,
+    "ci95": [
+     -0.0014849088428016716,
+     0.0005990688446049777
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   },
+   "3407": {
+    "mean_difference": -0.001344158587364686,
+    "ci95": [
+     -0.002389644463304212,
+     -0.0002995885998611179
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "combined minus KG-only": {
+   "42": {
+    "mean_difference": 0.0018817092240357414,
+    "ci95": [
+     0.0008370339025487923,
+     0.00292838133887963
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "combined minus Popularity": {
+   "42": {
+    "mean_difference": 0.018833116557892788,
+    "ci95": [
+     0.017641318242914344,
+     0.02003439535426201
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "restart (A) minus combined": {
+   "42": {
+    "mean_difference": -0.0009306102506401659,
+    "ci95": [
+     -0.0018607352673832205,
+     -7.8726684239417e-06
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "restart + self-links (A) minus combined": {
+   "42": {
+    "mean_difference": -0.0040666826564875955,
+    "ci95": [
+     -0.005024416621223774,
+     -0.0030811087340083436
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "link attention (A2) minus combined": {
+   "42": {
+    "mean_difference": -0.00019497941094462717,
+    "ci95": [
+     -0.0007125637578159623,
+     0.0003182297102858926
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "user facts (B) minus combined": {
+   "42": {
+    "mean_difference": -0.00015040800395324305,
+    "ci95": [
+     -0.0007586410922683713,
+     0.00046516262384924627
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "neighbour cap (C) minus combined": {
+   "42": {
+    "mean_difference": 5.8852963336202616e-05,
+    "ci95": [
+     -0.0005722955987286685,
+     0.0006908141080041225
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  },
+  "KG + GNN (run 19 design) minus combined": {
+   "42": {
+    "mean_difference": 9.746056594329678e-05,
+    "ci95": [
+     -0.00041019102862648916,
+     0.0006176375830669752
+    ],
+    "users": 57377,
+    "resamples": 10000,
+    "seed": 12345
+   }
+  }
+ }
+}

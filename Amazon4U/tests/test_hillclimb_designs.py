@@ -24,7 +24,8 @@ import torch
 
 from scripts import graph_check_run
 from scripts.gpu_ready_parity import synthetic
-from scripts.graph_variants import ALL_DESIGNS, DESIGNS, HILLCLIMB_DESIGNS, NO_METADATA, ROUND2_DESIGNS, ROUND3_DESIGNS, Design, \
+from scripts.graph_variants import ALL_DESIGNS, DESIGNS, HILLCLIMB_DESIGNS, NO_METADATA, ROUND2_DESIGNS, ROUND3_DESIGNS, ROUND5_DESIGNS, \
+    ROUND6_DESIGNS, ROUND7_DESIGNS, ROUND8_DESIGNS, ROUND9_DESIGNS, ROUND10_DESIGNS, ROUND11_DESIGNS, Design, \
     SchemaHeteroGNN, build_variant_graph
 from scripts.recommendation_evaluation import TrainingContext
 from tests.test_graph_variants import CPU, trainer
@@ -78,7 +79,9 @@ def train(design, seed=9, epochs=2):
 
 class DefaultsUnchanged(unittest.TestCase):
     def test_every_existing_design_reproduces_its_digest(self):
-        self.assertEqual(set(REFERENCE), set(ALL_DESIGNS) - set(HILLCLIMB_DESIGNS) - set(ROUND2_DESIGNS) - set(ROUND3_DESIGNS))
+        self.assertEqual(set(REFERENCE), set(ALL_DESIGNS) - set(HILLCLIMB_DESIGNS) - set(ROUND2_DESIGNS) - set(ROUND3_DESIGNS)
+                         - set(ROUND5_DESIGNS) - set(ROUND6_DESIGNS)
+                         - set(ROUND7_DESIGNS) - set(ROUND8_DESIGNS) - set(ROUND9_DESIGNS) - set(ROUND10_DESIGNS) - set(ROUND11_DESIGNS))
         self.assertEqual(set(ROUND1_REFERENCE), set(HILLCLIMB_DESIGNS))
         for name, want in (REFERENCE | ROUND1_REFERENCE).items():
             with self.subTest(name):

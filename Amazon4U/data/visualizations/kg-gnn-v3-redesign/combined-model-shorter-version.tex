@@ -1,0 +1,187 @@
+\documentclass[tikz,border=5pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,calc}
+\renewcommand{\familydefault}{\sfdefault}
+
+% Original layout: Amazon4U combined model. No contrastive loss or BPR.
+\definecolor{user}{HTML}{4878BC}
+\definecolor{prod}{HTML}{D87983}
+\definecolor{cat}{HTML}{299F96}
+\definecolor{brand}{HTML}{76A65C}
+\definecolor{attr}{HTML}{9475B9}
+\definecolor{fam}{HTML}{D9A05A}
+\definecolor{ink}{HTML}{273749}
+\definecolor{muted}{HTML}{657384}
+\definecolor{rule}{HTML}{C8D0DA}
+\definecolor{mask}{HTML}{BC4141}
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\small,text=ink},
+  panel/.style={draw=rule,fill=white,rounded corners=3pt,line width=.7pt},
+  head/.style={font=\bfseries\small,anchor=west},
+  note/.style={font=\scriptsize,text=muted,align=center},
+  nd/.style={circle,draw=#1!85!black,fill=#1!24,minimum size=6.5mm,inner sep=0pt,font=\scriptsize},
+  edge/.style={draw=muted!75,line width=.65pt},
+  flow/.style={-{Stealth[length=2.1mm]},draw=ink!80,line width=.85pt},
+  op/.style={circle,draw=ink!65,fill=white,minimum size=6.5mm,inner sep=0pt},
+  train/.style={draw=mask!65,dashed,rounded corners=2pt,fill=mask!3}
+}
+
+% Segmented vector (six cells are symbolic, not the true dimension).
+\newcommand{\vecbar}[4]{%
+  \begin{scope}[shift={(#1,#2)}]
+    \foreach \i in {0,...,5}{
+      \pgfmathtruncatemacro{\shade}{25+8*mod(\i*3,5)}
+      \path[draw=#3!80!black,fill=#3!\shade,line width=.4pt]
+        (\i*.23,0) -- ++(.23,0) -- ++(.12,.34) -- ++(-.23,0) -- cycle;
+    }
+    \coordinate (#4-w) at (.06,.17);
+    \coordinate (#4-e) at (1.44,.17);
+  \end{scope}}
+
+% One graph plane, drawn with original geometry; topology is illustrative.
+\newcommand{\plane}[3]{%
+  \begin{scope}[shift={(#1,#2)}]
+    \path[draw=rule!90!black,fill=blue!2,line width=.7pt]
+      (0,0)--(2.35,-.27)--(2.35,2.18)--(0,2.45)--cycle;
+    \coordinate (ua) at (.48,1.91); \coordinate (ub) at (1.72,1.76);
+    \coordinate (pa) at (.67,1.12); \coordinate (pb) at (1.65,.99);
+    \coordinate (ca) at (.35,.38); \coordinate (br) at (.96,.25);
+    \coordinate (at) at (1.55,.19); \coordinate (fa) at (2.05,.29);
+    \draw[edge] (ua)--(pa) (ub)--(pb);
+    \draw[edge,draw=cat] (pa)--(ca);
+    \draw[edge,draw=brand] (pa)--(br) (pb)--(br);
+    \draw[edge,draw=attr] (pb)--(at);
+    \draw[edge,draw=fam] (pb)--(fa);
+    % Highlight example messages; these are not the only updates.
+    \ifnum#3=1
+      \draw[flow,draw=brand,shorten >=2mm,shorten <=2mm] (br)--(pb);
+      \draw[flow,draw=user,shorten >=2mm,shorten <=2mm] (ub)--(pb);
+      \draw[flow,draw=attr,shorten >=2mm,shorten <=2mm] (at)--(pb);
+    \fi
+    \ifnum#3=2
+      \draw[flow,draw=prod,shorten >=2mm,shorten <=2mm] (pb)--(ub);
+      \draw[flow,draw=attr,densely dotted,shorten >=2mm,shorten <=2mm] (at) to[bend right=28] (ub);
+    \fi
+    \foreach \n/\col in {ua/user,ub/user,pa/prod,pb/prod,ca/cat,br/brand,at/attr,fa/fam}
+      \node[nd=\col,minimum size=3.7mm] at (\n) {};
+  \end{scope}}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+% Three original panels, from left to right.
+\path[panel] (0,0) rectangle (5.65,9.3);
+\path[panel] (6.25,0) rectangle (17.55,9.3);
+\path[panel] (18.15,0) rectangle (24.45,9.3);
+\foreach \x/\n/\t in {0.25/A/Collaborative knowledge graph,6.5/B/Relation-aware graph propagation,18.4/C/Recommendation}
+  {\node[head] at (\x,8.95) {\textcolor{muted}{\n}\quad\t};}
+\foreach \a/\b in {.25/5.4,6.5/17.3,18.4/24.2}
+  \draw[rule] (\a,8.62)--(\b,8.62);
+
+% A. Graph structure, then training-only masking and sampling.
+\node[note] at (2.825,8.2) {Training graph: \texttt{kg\_v3}};
+\node[nd=user] (u1) at (1.45,7.45) {$u_1$};
+\node[nd=user] (u2) at (4.05,7.45) {$u_2$};
+\node[nd=prod] (p1) at (1.45,5.95) {$p_1$};
+\node[nd=prod] (p2) at (4.05,5.95) {$p_2$};
+\node[nd=cat] (c) at (.7,4.35) {$c$};
+\node[nd=brand] (b) at (2.1,4.35) {$b$};
+\node[nd=attr] (a) at (3.5,4.35) {$a$};
+\node[nd=fam] (f) at (4.9,4.35) {$f$};
+\draw[edge] (u1)--(p1) (u2)--(p2);
+\draw[edge,draw=cat] (p1)--(c);
+\draw[edge,draw=brand] (p1)--(b) (p2)--(b);
+\draw[edge,draw=attr] (p2)--(a);
+\draw[edge,draw=fam] (p2)--(f);
+\draw[draw=mask,dashed,line width=.9pt] (u1)--node[fill=white,inner sep=1pt,text=mask] {$\times$} (p2);
+\node[note] at (2.825,3.73) {Edges stored in both directions};
+\path[train] (.38,2.15) rectangle (5.27,3.38);
+\node[font=\scriptsize\bfseries,text=mask] at (2.825,3.09) {Mask batch targets};
+\node[note] at (2.825,2.55) {Remove target edges in both directions\\and associated user--fact pairs};
+\draw[flow] (2.825,2.15)--(2.825,1.88);
+\path[train] (.38,.58) rectangle (5.27,1.88);
+\node[font=\scriptsize\bfseries,text=mask] at (2.825,1.57) {Sample neighbours};
+\node[note] at (2.825,1.04) {$\leq 20$ per node and graph relation\\User--fact pairs are not capped};
+\draw[draw=mask!70,dashed,line width=.75pt] (5.27,1.23)--(5.94,1.23)--(5.94,6.95);
+\draw[flow] (5.65,6.95)--(6.25,6.95);
+
+% B. ID embeddings and two graph layers.
+\plane{6.85}{5.85}{0}
+\plane{10.6}{5.85}{1}
+\plane{14.35}{5.85}{2}
+\node[font=\small] at (8.03,8.35) {$\mathbf h^{(0)}$};
+\node[font=\small] at (11.78,8.35) {$\mathbf h^{(1)}$};
+\node[font=\small] at (15.53,8.35) {$\mathbf h^{(2)}$};
+\draw[flow] (9.25,7.04)--(10.55,7.04);
+\node[note] at (9.9,7.37) {Layer 1};
+\draw[flow] (13.0,7.04)--(14.3,7.04);
+\node[note] at (13.65,7.37) {Layer 2};
+\node[note] at (8.03,5.25) {Learned ID vectors\\$d=64$};
+\node[note] at (11.78,5.25) {ReLU};
+\node[note] at (15.53,5.25) {Identity};
+\draw[rule] (6.55,4.83)--(17.25,4.83);
+\node[head] at (6.6,4.52) {Inside each layer: two-level attention at a product $v$};
+
+% Example relation groups. Other fact types omitted here for readability.
+\foreach \y/\col in {3.48/user,2.42/brand,1.50/attr}{
+  \foreach \dx in {0,.31,.62}
+    \node[nd=\col,minimum size=2.6mm] at ({7.0+\dx},\y) {};
+}
+\node[note,anchor=east] at (8.38,3.83) {Interactions};
+\node[note,anchor=east] at (8.38,2.76) {Fact type 1};
+\node[note,anchor=east] at (8.38,1.84) {Fact type 2};
+\node[op] (mi) at (9.05,3.48) {$\Sigma$};
+\node[op] (mf1) at (9.05,2.42) {$\Sigma$};
+\node[op] (mf2) at (9.05,1.50) {$\Sigma$};
+\foreach \y/\m in {3.48/mi,2.42/mf1,1.50/mf2}
+  \draw[flow] (7.82,\y)--node[above,font=\scriptsize] {$\alpha$} (\m);
+\node[op] (beta) at (11.22,1.96) {$\beta$};
+\draw[flow] (mf1)--(beta);
+\draw[flow] (mf2)--(beta);
+\node[note] at (11.22,1.20) {Fact-type mix};
+\node[op] (add) at (13.7,2.50) {$+$};
+\draw[flow] (mi.east)--node[above,font=\scriptsize] {Weight 1} (12.72,3.48) |- (add.west);
+\draw[flow] (beta.east)--(add.south west);
+\node[font=\scriptsize] (self) at (13.7,3.94) {Self $\mathbf h_v$};
+\draw[flow,dashed] (self)--(add);
+\node[op] (act) at (15.02,2.50) {$\sigma_\ell$};
+\draw[flow] (add)--(act);
+\vecbar{15.72}{2.33}{prod}{out}
+\draw[flow] (act)--(out-w);
+\node[note] at (16.45,1.89) {$\mathbf h_v^{(\ell)}$};
+\node[note,align=left,anchor=west] at (6.63,.48)
+  {$\alpha$: within-relation softmax (scaled dot product, $d=64$); $\beta$: fact-relation softmax.\\Users receive facts through visible purchases; fact nodes also update.};
+\draw[flow] (17.55,6.95)--(18.15,6.95);
+
+% C. Last-layer vectors, dot-product scoring and separate objectives.
+\node[note] at (21.3,8.27) {Final embeddings only: layer 2};
+\vecbar{18.85}{7.34}{user}{zu}
+\vecbar{18.85}{5.99}{prod}{zp}
+\node[font=\small,text=user] at (19.62,7.86) {$\mathbf z_u\in\mathbb R^{64}$};
+\node[font=\small,text=prod] at (19.62,6.65) {$\mathbf z_p\in\mathbb R^{64}$};
+\node[op] (dot) at (22.42,6.85) {$\cdot$};
+\draw[flow,draw=user] (zu-e) -- (dot);
+\draw[flow,draw=prod] (zp-e) -- (dot);
+\node[font=\small] (score) at (22.42,5.62) {$s(u,p)=\mathbf z_u^\top\mathbf z_p$};
+\draw[flow] (dot)--(score);
+\draw[flow] (score.south)--(22.42,4.85)-|(19.86,4.35);
+\draw[flow] (score.south)--(22.42,4.85)-|(22.76,4.35);
+\path[train] (18.44,1.45) rectangle (21.25,4.35);
+\path[panel,fill=blue!2] (21.40,1.45) rectangle (24.12,4.35);
+\node[font=\small\bfseries] at (19.85,3.98) {Training};
+\node[font=\small\bfseries] at (22.76,3.98) {Validation};
+\node[align=center,font=\scriptsize] at (19.85,2.89) {Softmax loss\\Sampled negatives,\\shared per batch\\$+\ L_2$ regularisation};
+\node[align=center,font=\scriptsize] at (22.76,2.89) {Rank all products\\Exclude seen items\\NDCG@10};
+\node[note] at (21.3,.71) {Evaluation uses all graph neighbours};
+
+% Shared legend, independent of the reference figure.
+\foreach \x/\col/\label in {.45/user/User,3.25/prod/Product,6.3/cat/Category,9.55/brand/Brand,12.2/attr/Attribute,15.45/fam/Instrument family}{
+  \node[nd=\col,minimum size=3.8mm] at (\x,-.55) {};
+  \node[anchor=west,font=\scriptsize] at ({\x+.26},-.55) {\label};
+}
+\draw[draw=attr,densely dotted,line width=.9pt] (18.75,-.55)--(19.4,-.55);
+\node[anchor=west,font=\scriptsize] at (19.5,-.55) {User--fact pair};
+\draw[draw=mask,dashed,line width=.9pt] (21.6,-.55)--(22.25,-.55);
+\node[anchor=west,font=\scriptsize] at (22.35,-.55) {Training only, masked};
+\end{tikzpicture}
+\end{document}

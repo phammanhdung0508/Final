@@ -10,3 +10,14 @@ data/.work*/
 
 # Coding-tool telemetry runtime files (at any depth within Amazon4U).
 datacloud_telemetry/
+
+# Submission branch: keep the paper's small result files and figures. The root .gitignore
+# ignores Amazon4U/data/*; a deeper .gitignore takes precedence, so these lines re-include them.
+!data/reports/
+data/reports/*
+!data/reports/paper-v1/
+!data/reports/kg-gnn-v3-hillclimb-v1/
+data/reports/kg-gnn-v3-hillclimb-v1/*
+!data/reports/kg-gnn-v3-hillclimb-v1/decision.tsv
+!data/reports/kg-gnn-v3-hillclimb-v1/learning-checks/
+!data/visualizations/

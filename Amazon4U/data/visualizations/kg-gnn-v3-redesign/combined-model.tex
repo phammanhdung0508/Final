@@ -1,0 +1,353 @@
+% Combined KG + GNN (`combined`, scripts/graph_variants.py ROUND11_DESIGNS) on kg_v3 (kg-v3-graph-mi-v8),
+% Musical_Instruments, all ratings. Every count, relation and formula below is read from the code and the
+% real graph (docs/kg-gnn-v3-redesign.md). Build: tectonic combined-model.tex  (or pdflatex)
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic, Scale=0.92]
+  \setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, Scale=0.95]
+\else
+  \usepackage[T1]{fontenc}
+  \usepackage[scaled=0.92]{helvet}
+\fi
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing,shapes.misc}
+
+% ------------------------------------------------------------ colour semantics (node type = relation colour)
+\definecolor{cUser}{HTML}{2C6DB5}
+\definecolor{cProd}{HTML}{E07B1A}
+\definecolor{cCat}{HTML}{14968F}
+\definecolor{cBrand}{HTML}{3C9A4A}
+\definecolor{cAttr}{HTML}{8A55B0}
+\definecolor{cFam}{HTML}{9A6234}
+\definecolor{cBuy}{HTML}{3A3A3A}
+\definecolor{cMask}{HTML}{C62F2F}
+\definecolor{cPanel}{HTML}{F6F7F9}
+
+\tikzset{
+  >={Stealth[length=2.2mm,width=1.6mm]},
+  nd/.style={circle, minimum size=#1, inner sep=0pt, line width=0.7pt},
+  U/.style={nd=6.5mm, draw=cUser, fill=cUser!20},
+  P/.style={nd=6.5mm, draw=cProd, fill=cProd!22},
+  C/.style={nd=6.5mm, draw=cCat, fill=cCat!20},
+  Bn/.style={nd=6.5mm, draw=cBrand, fill=cBrand!20},
+  A/.style={nd=6.5mm, draw=cAttr, fill=cAttr!20},
+  F/.style={nd=6.5mm, draw=cFam, fill=cFam!20},
+  u/.style={nd=3.4mm, draw=cUser, fill=cUser!35},
+  p/.style={nd=3.4mm, draw=cProd, fill=cProd!40},
+  c/.style={nd=3.4mm, draw=cCat, fill=cCat!35},
+  b/.style={nd=3.4mm, draw=cBrand, fill=cBrand!35},
+  a/.style={nd=3.4mm, draw=cAttr, fill=cAttr!35},
+  f/.style={nd=3.4mm, draw=cFam, fill=cFam!35},
+  rBuy/.style={draw=cBuy, line width=1.0pt},
+  rCat/.style={draw=cCat, line width=0.9pt},
+  rHier/.style={draw=cCat, line width=0.9pt, densely dotted},
+  rBrand/.style={draw=cBrand, line width=0.9pt},
+  rAttr/.style={draw=cAttr, line width=0.9pt},
+  rFam/.style={draw=cFam, line width=0.9pt},
+  rServe/.style={draw=cFam, line width=0.9pt, dash pattern=on 4pt off 1.5pt on 1pt off 1.5pt},
+  rPair/.style={line width=0.8pt, dash pattern=on 1pt off 1.6pt},
+  masked/.style={draw=cMask, line width=1.1pt, dash pattern=on 3pt off 2pt},
+  selfl/.style={draw=black!45, line width=0.8pt, dashed},
+  msg/.style={->, line width=0.9pt, shorten >=1.5pt, shorten <=1.5pt},
+  op/.style={circle, draw=black!70, fill=white, inner sep=0pt, minimum size=6.5mm, font=\small},
+  panel/.style={rounded corners=5pt, draw=black!18, fill=cPanel, inner sep=10pt},
+  ptitle/.style={anchor=north west, font=\bfseries\normalsize},
+  note/.style={font=\footnotesize, align=left, text=black!80},
+  wlab/.style={font=\scriptsize, inner sep=1pt, fill=cPanel, text=black!85},
+}
+
+% embedding vector: a segmented parallelogram (8 segments stand for the 64 coordinates)
+% \emb{x}{y}{colour}{name}
+\newcommand{\emb}[4]{%
+  \begin{scope}[shift={(#1,#2)}, xslant=0.45]
+    \foreach \k in {0,...,7} {
+      \pgfmathsetmacro{\shade}{18+7*mod(\k*5,8)}
+      \fill[#3!\shade] (\k*0.27,0) rectangle ++(0.27,0.36);
+      \draw[#3!85!black, line width=0.35pt] (\k*0.27,0) rectangle ++(0.27,0.36);
+    }
+    \draw[#3!85!black, line width=0.8pt] (0,0) rectangle (2.16,0.36);
+    \coordinate (#4-w) at (0,0.18);
+    \coordinate (#4-e) at (2.16,0.18);
+    \coordinate (#4-n) at (1.08,0.36);
+    \coordinate (#4-s) at (1.08,0);
+  \end{scope}}
+
+% one pseudo-3D graph plane with the panel-(a) toy graph, nodes named <id><suffix>
+% \plane{y shift}{suffix}
+\newcommand{\plane}[2]{%
+  \begin{scope}[shift={(0,#1)}]
+    \begin{scope}[xslant=0.75, yscale=0.42, xscale=1.75]
+      \fill[white, opacity=0.92] (0,0) rectangle (6.6,4.4);
+      \draw[black!35, line width=0.6pt] (0,0) rectangle (6.6,4.4);
+      \foreach \id/\x/\y in {u1/0.6/3.7, u2/0.6/2.2, u3/0.6/0.7,
+                             p1/2.5/3.9, p2/2.5/2.75, p3/2.5/1.6, p4/2.5/0.45,
+                             ca/4.6/4.0, cb/4.6/3.15, br/4.6/2.3, at/4.6/1.45, fm/4.6/0.5}
+        \coordinate (\id#2) at (\x,\y);
+    \end{scope}
+    \draw[rBuy, opacity=0.35] (u1#2)--(p1#2) (u2#2)--(p2#2) (u2#2)--(p3#2) (u3#2)--(p3#2) (u3#2)--(p4#2);
+    \draw[rCat, opacity=0.35] (p1#2)--(cb#2) (p2#2)--(cb#2) (p4#2)--(cb#2);
+    \draw[rHier, opacity=0.45] (cb#2)--(ca#2);
+    \draw[rBrand, opacity=0.35] (p1#2)--(br#2) (p2#2)--(br#2);
+    \draw[rAttr, opacity=0.35] (p2#2)--(at#2) (p3#2)--(at#2);
+    \draw[rFam, opacity=0.35] (p3#2)--(fm#2);
+    \draw[rServe, opacity=0.45] (p4#2)--(fm#2);
+    \foreach \id in {u1,u2,u3} \node[u] at (\id#2) {};
+    \foreach \id in {p1,p2,p3,p4} \node[p] at (\id#2) {};
+    \node[c] at (ca#2) {}; \node[c] at (cb#2) {};
+    \node[b] at (br#2) {}; \node[a] at (at#2) {}; \node[f] at (fm#2) {};
+  \end{scope}}
+
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\small]
+
+% =========================================================== (a) heterogeneous input graph
+\begin{scope}
+  \node[ptitle] (ta) at (-0.4,11.2) {(a)\ Collaborative knowledge graph \texttt{kg\_v3}};
+  \node[note, anchor=north west] at (-0.4,10.6) {training links only; every link is stored in both directions};
+
+  \node[U] (U1) at (0.6,8.6) {$u_1$};
+  \node[U] (U2) at (0.6,6.2) {$u_2$};
+  \node[U] (U3) at (0.6,3.8) {$u_3$};
+  \node[P] (P1) at (3.4,9.0) {$p_1$};
+  \node[P] (P2) at (3.4,7.0) {$p_2$};
+  \node[P] (P3) at (3.4,5.0) {$p_3$};
+  \node[P] (P4) at (3.4,3.0) {$p_4$};
+  \node[C] (C1) at (6.6,9.6) {$c_1$};
+  \node[C] (C2) at (6.6,8.2) {$c_2$};
+  \node[Bn] (B1) at (6.6,6.8) {$b$};
+  \node[A] (A1) at (6.6,5.4) {$a$};
+  \node[F] (F1) at (6.6,3.4) {$f$};
+
+  \draw[rBuy] (U1)--(P1) (U2)--(P2) (U2)--(P3) (U3)--(P3) (U3)--(P4);
+  \draw[masked] (U1)--(P2) node[pos=0.5, sloped, above=1pt, font=\scriptsize\bfseries, text=cMask] {target $(u_1,p_2)$};
+  \draw[rCat] (P1)--(C2) (P2)--(C2) (P4)--(C2);
+  \draw[rHier] (C2)--(C1);
+  \draw[rBrand] (P1)--(B1) (P2)--(B1);
+  \draw[rAttr] (P2)--(A1) (P3)--(A1);
+  \draw[rFam] (P3)--(F1);
+  \draw[rServe] (P4)--(F1);
+  \draw[rPair, draw=cFam] (U3) .. controls (1.6,1.9) and (5.6,1.9) .. (F1)
+     node[pos=0.5, below=1pt, font=\scriptsize, text=cFam] {user--fact pair $(u_3,p_4,f)$};
+
+  \node[note, anchor=north west, text width=7.4cm] (anote) at (-0.4,1.0)
+    {The batch target is hidden in both directions, together with every user--fact pair that runs
+     through it. Series and accessory facts are built in the graph but dropped by the v3 plan (\texttt{V3\_DROPPED\_INPUTS}).};
+\end{scope}
+\begin{scope}[on background layer]
+  \coordinate (pab) at (0,-1.55);
+  \node[panel, fit=(ta)(U1)(C1)(F1)(anote)(pab)] (PA) {};
+\end{scope}
+
+% =========================================================== (b) ID embeddings
+\begin{scope}[xshift=9.6cm]
+  \node[ptitle] (tb) at (-0.4,11.2) {(b)\ Node embeddings $\bm h^{(0)}$};
+  \node[note, anchor=north west] at (-0.4,10.6) {one learned row per node};
+  \foreach \col/\nm/\lab/\n/\y in {
+      cUser/eU/User/57{,}439/8.9, cProd/eP/Product/24{,}556/7.75, cCat/eC/CategoryPath/633/6.6,
+      cBrand/eB/Brand/4{,}090/5.45, cAttr/eA/Attribute/414/4.3, cFam/eF/InstrumentFamily/12/3.15} {
+    \emb{0}{\y}{\col}{\nm}
+    \node[font=\footnotesize, anchor=west] at ($(\nm-e)+(0.25,0)$) {$\bm E_{\text{\lab}}\in\mathbb R^{\n\times 64}$};
+  }
+  \draw[decorate, decoration={brace, amplitude=4pt}] (0,9.4) -- node[above=4pt, font=\scriptsize] {$d=64$} (2.32,9.4);
+  \coordinate (pbb) at (0,-1.55);
+  \node[note, anchor=north west, text width=5.6cm] (bnote) at (-0.4,2.6)
+    {$\bm h^{(0)}_v=\bm E_{\tau(v)}[v]$, initialised $\mathcal N(0,0.1^2)$, seed 42.\\[2pt]
+     $87{,}144\times 64 = 5{,}577{,}216$ parameters: the only learned weights.
+     No projection matrices, no content features.};
+\end{scope}
+\begin{scope}[on background layer]
+  \coordinate (pbx) at ($(eU-e)+(4.6,0)$);
+  \node[panel, fit=(tb)(eU-w)(bnote)(pbx)(pbb)] (PB) {};
+\end{scope}
+
+% =========================================================== (c) layer-wise propagation on graph planes
+\begin{scope}[xshift=18.4cm]
+  \node[ptitle] (tc) at (-0.4,11.2) {(c)\ Two propagation layers on the graph};
+  \plane{0.3}{0}
+  \plane{3.9}{1}
+  \plane{7.5}{2}
+
+  % masked target in the input plane
+  \draw[masked] (u10)--(p20);
+  \node[cMask, font=\scriptsize\bfseries] at ($(u10)!0.5!(p20)+(0,0.02)$) {$\times$};
+
+  % layer 1: product p2 attends to its visible neighbours (u1 is hidden)
+  \draw[msg, draw=cBuy]   (u20) to[bend left=10] (p21);
+  \draw[msg, draw=cCat]   (cb0) to[bend right=12] (p21);
+  \draw[msg, draw=cBrand] (br0) to[bend right=10] (p21);
+  \draw[msg, draw=cAttr]  (at0) to[bend right=8] (p21);
+  \draw[selfl, ->] (p20) -- (p21);
+  \node[wlab, text=cCat]   at ($(cb0)!0.42!(p21)+(0.55,0.1)$) {$\alpha_{p_2c}$};
+  \node[wlab, text=cAttr]  at ($(at0)!0.45!(p21)+(-0.1,-0.05)$) {$\alpha_{p_2a}$};
+  \node[wlab, text=cBuy]   at ($(u20)!0.5!(p21)+(-0.45,0)$) {$\alpha_{p_2u_2}$};
+  \node[p, nd=4.4mm, line width=1.3pt] at (p21) {};
+  \node[wlab, anchor=west] at ($(p21)+(0.25,0.32)$) {$\bm h^{(1)}_{p_2}$};
+
+  % layer 2: user u2 attends to its products and to its user--fact pairs
+  \draw[msg, draw=cBuy]   (p21) to[bend left=14] (u22);
+  \draw[msg, draw=cBuy]   (p31) to[bend left=18] (u22);
+  \draw[msg, draw=cCat,   rPair] (cb1) to[bend right=22] (u22);
+  \draw[msg, draw=cBrand, rPair] (br1) to[bend right=20] (u22);
+  \draw[msg, draw=cAttr,  rPair] (at1) to[bend right=18] (u22);
+  \draw[msg, draw=cFam,   rPair] (fm1) to[bend right=16] (u22);
+  \draw[selfl, ->] (u21) -- (u22);
+  \node[u, nd=4.4mm, line width=1.3pt] at (u22) {};
+  \node[wlab, anchor=east] at ($(u22)+(-0.25,0.3)$) {$\bm h^{(2)}_{u_2}$};
+
+  % layer labels
+  \node[font=\footnotesize, anchor=west] at (13.3,1.05) {$\ell=0$:\ \ $\bm h^{(0)}$ ID embeddings};
+  \node[font=\footnotesize, anchor=west] at (13.3,4.65) {$\ell=1$:\ \ $\bm h^{(1)}=\mathrm{ReLU}(\ldots)$};
+  \node[font=\footnotesize, anchor=west] at (13.3,8.25) {$\ell=2$:\ \ $\bm z=\bm h^{(2)}$, no activation};
+
+  \node[note, anchor=north west, text width=13.6cm] (cnote) at (-0.4,-0.2)
+    {Shown: $p_2$ at $\ell=1$ (buyer $u_2$; category, brand, attribute) and $u_2$ at $\ell=2$
+     (products $p_2,p_3$; facts of those purchases). Every node of every type updates the same way in
+     each layer. Dashed vertical arrows are the self term $\bm h_v^{(\ell-1)}$. The hidden target stays hidden in both layers. In training, each node
+     keeps at most 20 random neighbours per graph relation, redrawn every step after masking (user--fact pairs are not capped); evaluation uses all of them.};
+\end{scope}
+\begin{scope}[on background layer]
+  \coordinate (pcx) at ($(tc)+(17.6,0)$);
+  \node[panel, fit=(tc)(u10)(fm0)(ca2)(cnote)(pcx)] (PC) {};
+\end{scope}
+
+% =========================================================== (d) attention aggregation at one node
+\begin{scope}[yshift=-13.4cm]
+  \node[ptitle] (td) at (-0.4,10.4) {(d)\ Two-level attention aggregation at a product $v$, layer $\ell$ (no learned parameters)};
+
+  % neighbours grouped by incoming relation
+  \foreach \i/\y in {1/8.85, 2/8.0, 3/7.15} \node[U] (nu\i) at (0.8,\y) {};
+  \node[C]  (nc)  at (0.8,6.2) {};
+  \node[Bn] (nb)  at (0.8,5.2) {};
+  \node[A]  (na1) at (0.8,4.35) {};
+  \node[A]  (na2) at (0.8,3.5) {};
+  \node[F]  (nf)  at (0.8,2.4) {};
+  \node[F]  (ns)  at (0.8,1.4) {};
+  \foreach \nm/\lab in {nu2/rated, nc/contains\_product, nb/brand\_of, na1/attribute\_of, nf/family\_of, ns/served\_by}
+     \node[font=\scriptsize\ttfamily, anchor=east] at ($(\nm.west)+(-0.1,0)$) {\lab};
+
+  % per-relation weighted sums
+  \node[op] (mbuy) at (4.4,8.0) {$\Sigma$};
+  \node[op] (mc)   at (4.4,6.2) {$\Sigma$};
+  \node[op] (mb)   at (4.4,5.2) {$\Sigma$};
+  \node[op] (ma)   at (4.4,3.9) {$\Sigma$};
+  \node[op] (mf)   at (4.4,2.4) {$\Sigma$};
+  \node[op] (ms)   at (4.4,1.4) {$\Sigma$};
+  \foreach \i in {1,2,3} \draw[msg, draw=cBuy] (nu\i) -- (mbuy);
+  \node[wlab] at ($(nu1)!0.55!(mbuy)+(0,0.28)$) {$\alpha_{vw}$};
+  \draw[msg, draw=cCat] (nc) -- (mc);
+  \draw[msg, draw=cBrand] (nb) -- (mb);
+  \draw[msg, draw=cAttr] (na1) -- (ma);
+  \draw[msg, draw=cAttr] (na2) -- (ma);
+  \draw[msg, draw=cFam] (nf) -- (mf);
+  \draw[msg, draw=cFam, rServe] (ns) -- (ms);
+  \foreach \m/\r in {mbuy/{\mathrm{rated}}, mc/{\mathrm{cat}}, mb/{\mathrm{brand}}, ma/{\mathrm{attr}}, mf/{\mathrm{fam}}, ms/{\mathrm{serv}}}
+     \node[font=\scriptsize, anchor=south east] at ($(\m.north west)+(0.1,-0.02)$) {$\bm m^{\r}_v$};
+
+  % relation-level softmax over fact types
+  \node[op, minimum size=8mm] (beta) at (7.6,3.9) {$\beta$};
+  \foreach \m in {mc,mb,ma,mf,ms} \draw[msg, draw=black!60] (\m) -- (beta);
+  \node[note, anchor=north west] at ($(beta.south east)+(0,0.05)$) {softmax over\\the node's fact relations};
+
+  % self term
+  \emb{6.4}{0.25}{cProd}{hself}
+  \node[font=\scriptsize, anchor=north] (hselfl) at ($(hself-s)+(0,-0.05)$) {$\bm h^{(\ell-1)}_v$};
+
+  % sum, activation, output
+  \node[op] (plus) at (10.4,4.6) {$+$};
+  \node[op] (sig)  at (11.9,4.6) {$\sigma_\ell$};
+  \draw[msg, draw=cBuy] (mbuy) to[out=0, in=110] node[wlab, pos=0.55, above] {weight 1} (plus);
+  \draw[msg, draw=black!60] (beta) -- node[wlab, above, sloped, pos=0.5] {$\sum_r\beta^r_v\bm m^r_v$} (plus);
+  \draw[msg, draw=black!45, dashed] (hself-e) to[out=0, in=-100] (plus);
+  \draw[msg] (plus) -- (sig);
+  \emb{12.7}{4.42}{cProd}{hout}
+  \draw[msg] (sig) -- (hout-w);
+  \node[font=\scriptsize, anchor=south] at ($(hout-n)+(0,0.04)$) {$\bm h^{(\ell)}_v$};
+
+  % equations
+  \node[anchor=north west, align=left, font=\small] (eqs) at (16.0,9.6) {%
+   $\displaystyle \alpha_{vw}=\frac{\exp\!\big(\bm h_v^{\top}\bm h_w/\sqrt d\big)}{\sum_{w'\in N_r(v)}\exp\!\big(\bm h_v^{\top}\bm h_{w'}/\sqrt d\big)},
+     \qquad \bm m^{r}_v=\sum_{w\in N_r(v)}\alpha_{vw}\,\bm h_w$\\[16pt]
+   $\displaystyle \beta^{r}_v=\frac{\exp\!\big(\bm h_v^{\top}\bm m^{r}_v/\sqrt d\big)}{\sum_{r'\in\mathcal F(v)}\exp\!\big(\bm h_v^{\top}\bm m^{r'}_v/\sqrt d\big)}$\\[16pt]
+   $\displaystyle \bm h^{(\ell)}_v=\sigma_\ell\Big(\bm h_v+\bm m^{\mathrm{rated}}_v+\sum_{r\in\mathcal F(v)}\beta^{r}_v\,\bm m^{r}_v\Big)$\\[12pt]
+   {\footnotesize $d=64$;\ $\sigma_1=\mathrm{ReLU}$,\ $\sigma_2=$ identity;\ every $\bm h$ on the right is $\bm h^{(\ell-1)}$;}\\
+   {\footnotesize $N_r(v)$: neighbours over relation $r$;\ $\mathcal F(v)$: fact relations of $v$ with at least one neighbour.}\\[14pt]
+   {\bfseries User $u$}\ (incoming \texttt{rated\_by} plus five user--fact relations):\\[6pt]
+   $\displaystyle \bm h^{(\ell)}_u=\sigma_\ell\Big(\bm h_u+\bm m^{\mathrm{rated\_by}}_u+\sum_{r\in\mathcal F(u)}\beta^{r}_u\,\bm m^{r}_u\Big),\qquad
+     \bm m^{r}_u=\sum_{(p,x):\,(u,p)\in\mathcal R,\ (p,x)\in r}\alpha_{ux}\,\bm h_x$\\[10pt]
+   {\footnotesize $r\in\{$\texttt{belongs\_to}, \texttt{has\_brand}, \texttt{has\_attribute}, \texttt{is\_family}, \texttt{serves\_family}$\}$;
+    one term per (visible purchase, fact) pair.}\\
+   {\footnotesize Fact nodes use the same rule over their incoming relations,}\\ {\footnotesize e.g.\ CategoryPath: \texttt{belongs\_to}, \texttt{category\_child\_of}, \texttt{category\_parent\_of}.}
+  };
+\end{scope}
+\begin{scope}[on background layer]
+  \coordinate (pdx) at ($(PC.east |- td.north west)+(-0.353,0)$);
+  \node[panel, fit=(td)(nu1)(ns)(hselfl)(eqs)(pdx)] (PD) {};
+\end{scope}
+
+% =========================================================== (e) scoring and objective
+\begin{scope}[yshift=-22.5cm]
+  \node[ptitle] (te) at (-0.4,7.6) {(e)\ Scoring and training objective};
+  \emb{0.4}{5.4}{cUser}{zu}
+  \emb{0.4}{3.9}{cProd}{zp}
+  \node[font=\footnotesize, anchor=east] at ($(zu-w)+(-0.1,0)$) {$\bm z_u$};
+  \node[font=\footnotesize, anchor=east] at ($(zp-w)+(-0.1,0)$) {$\bm z_p$};
+  \node[op] (dot) at (4.6,4.97) {$\odot$};
+  \draw[msg] (zu-e) -- (dot);
+  \draw[msg] (zp-e) -- (dot);
+  \node[font=\small, anchor=west] (sc) at (5.3,4.97) {$s(u,p)=\bm z_u^{\top}\bm z_p$};
+
+  \node[anchor=north west, align=left, font=\small] (loss) at (9.6,7.0) {%
+    $\displaystyle \mathcal L=\frac1{|\mathcal B|}\sum_{(u,p^+)\in\mathcal B}
+      \Big[\log\Big(e^{s(u,p^+)}+\!\!\sum_{n\in\mathcal N_{\mathcal B}\setminus\mathcal I_u}\!\! e^{s(u,n)}\Big)-s(u,p^+)\Big]
+      \;+\;\frac{\lambda}{|U_{\mathcal B}|+|P_{\mathcal B}|}\Big(\sum_{u\in U_{\mathcal B}}\lVert\bm h^{(0)}_u\rVert^2+\sum_{p\in P_{\mathcal B}}\lVert\bm h^{(0)}_p\rVert^2\Big)$\\[10pt]
+    {\footnotesize $\mathcal B$: 1{,}024 training purchases;\ $\mathcal N_{\mathcal B}$: one uniform negative per purchase, shared by the whole batch;
+     $\mathcal I_u$: $u$'s training items (masked);\ temperature 1;}\\
+    {\footnotesize $U_{\mathcal B},P_{\mathcal B}$: distinct users and products (positives and negatives) in the batch;\ $\lambda=10^{-5}$;\
+     Adam, learning rate $5\cdot10^{-4}$; the forward pass for each batch masks $\mathcal B$'s purchases.}\\[8pt]
+    {\footnotesize Validation: score all 24{,}556 products, drop $\mathcal I_u$, sort by $s$ then \texttt{parent\_asin};
+     NDCG@10 selects the epoch (patience 10, at most 100 epochs).}
+  };
+\end{scope}
+\begin{scope}[on background layer]
+  \coordinate (pex) at ($(PC.east |- te.north west)+(-0.353,0)$);
+  \node[panel, fit=(te)(zu-w)(zp-s)(loss)(pex)] (PE) {};
+\end{scope}
+
+% =========================================================== shared legend
+\begin{scope}[yshift=-24.2cm]
+  \node[ptitle] (tl) at (-0.4,4.1) {Legend};
+  \foreach \st/\lab/\x in {U/User/0.2, P/Product/2.8, C/CategoryPath/5.6, Bn/Brand/9.0, A/Attribute/11.6, F/InstrumentFamily/14.6}
+    { \node[\st, nd=4.5mm] at (\x,3.0) {}; \node[font=\footnotesize, anchor=west] at (\x+0.3,3.0) {\lab}; }
+  \foreach \st/\lab/\x/\y in {
+      rBuy/{\texttt{rated}, \texttt{rated\_by} (396{,}958 each)}/0/1.9,
+      rCat/{\texttt{belongs\_to}, \texttt{contains\_product} (23{,}778)}/8.6/1.9,
+      rHier/{\texttt{category\_child\_of}, \texttt{\_parent\_of} (631)}/18.0/1.9,
+      rBrand/{\texttt{has\_brand}, \texttt{brand\_of} (24{,}430)}/27.0/1.9,
+      rAttr/{\texttt{has\_attribute}, \texttt{attribute\_of} (37{,}238)}/0/1.0,
+      rFam/{\texttt{is\_family}, \texttt{family\_of} (5{,}441)}/8.6/1.0,
+      rServe/{\texttt{serves\_family}, \texttt{served\_by} (9{,}745)}/18.0/1.0,
+      masked/{batch target, hidden in training}/27.0/1.0}
+    { \draw[\st] (\x,\y) -- ++(0.7,0); \node[font=\footnotesize, anchor=west] at (\x+0.8,\y) {\lab}; }
+  \draw[rPair, draw=black!70] (0,0.1) -- ++(0.7,0);
+  \node[font=\footnotesize, anchor=west] at (0.8,0.1) {user--fact pair through a visible purchase (colour = fact relation)};
+  \draw[selfl, ->] (13.6,0.1) -- ++(0.7,0);
+  \node[font=\footnotesize, anchor=west] at (14.4,0.1) {self term};
+  \node[op, minimum size=5mm, font=\scriptsize] at (17.2,0.1) {$\Sigma$};
+  \node[font=\footnotesize, anchor=west] at (17.6,0.1) {$\alpha$-weighted sum};
+  \node[op, minimum size=5mm, font=\scriptsize] at (20.6,0.1) {$\beta$};
+  \node[font=\footnotesize, anchor=west] at (21.0,0.1) {softmax over fact relations};
+  \node[op, minimum size=5mm, font=\scriptsize] at (25.0,0.1) {$\odot$};
+  \node[font=\footnotesize, anchor=west] at (25.4,0.1) {dot product};
+  \emb{27.8}{-0.08}{black}{lg}
+  \node[font=\footnotesize, anchor=west] at ($(lg-e)+(0.15,0)$) {vector in $\mathbb R^{64}$};
+\end{scope}
+\begin{scope}[on background layer]
+  \coordinate (plx) at ($(PC.east |- tl.north west)+(-0.353,0)$);
+  \node[panel, fit=(tl)(plx)(lg-s)] (PL) {};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

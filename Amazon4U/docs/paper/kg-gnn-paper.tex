@@ -1,0 +1,713 @@
+% Paper draft (docs/paper-outline.md). Every number comes from data/reports/paper-v1/numbers.json,
+% rq2-intervals.json, why-kg-helps.json, nofacts-vs-lightgcn.json (same folder), the run results under data/reports/kg-gnn-v3-hillclimb-v1/
+% and the length-dial files in its learning-checks/. Validation split only.
+% Build: tectonic kg-gnn-paper.tex  (or pdflatex + bibtex)
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{booktabs}
+\usepackage{bm}
+\hyphenation{Schema-Hetero-GNN Schema-Hetero-GNN-base}
+\newcommand{\sh}{Schema\-Hetero\-GNN}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\newcommand{\nr}{}  % cell left blank: category not yet run
+\setlength{\emergencystretch}{2em}
+
+\begin{document}
+
+\title{How Much Does Knowledge-Graph Information Improve a GNN Recommender over Collaborative Filtering? Evidence from Amazon Reviews}
+
+\author{Author names to be added}
+\affiliation{\institution{Institution to be added}\country{}}
+
+\begin{abstract}
+Knowledge graphs (KGs) are expected to help recommenders, most of all for shoppers with short
+purchase histories. We test how much KG information improves a graph neural network (GNN)
+recommender over collaborative filtering, and why. We build a heterogeneous GNN whose only
+learned parameters are node ID embeddings and run it on the same Amazon purchase graph with and
+without product facts: brand, category, attributes and instrument family. Training hides each
+target purchase, including the user--fact links that run through it. On the Amazon Reviews 2023
+Musical\_Instruments benchmark (57,439 users, 24,556 products, validation split, three seeds),
+the GNN without facts ties LightGCN on NDCG@10 (0.0332 each), and the same GNN with facts
+reaches 0.0345 and recommends 26\% of the catalog against 18\%. The whole gain over collaborative
+filtering therefore comes from the KG. It is a trade. Shoppers whose next purchase shares a
+category or brand with an earlier one gain $+0.018$ and $+0.028$, while shoppers who move to a
+new category lose $-0.003$. The KG does not help short histories more than long ones and does not
+help models detect brand-loyal shoppers. Attention, direct user--fact links and a neighbour cap
+change NDCG@10 by at most 0.0003. Popularity, carried by the length of product vectors, limits
+every model we trained. Toys\_and\_Games and Electronics are in scope and not yet run.
+\end{abstract}
+
+\keywords{knowledge graph, heterogeneous graph neural network, recommendation, attention, popularity bias}
+
+\maketitle
+
+% =====================================================================================
+\section{Introduction}
+
+A knowledge graph (KG) describes products with facts. A guitar has a brand, sits in a
+category, carries attributes such as ``solid body'', and belongs to an instrument family.
+Recommenders that read such facts are expected to do better where purchase data is thin,
+for shoppers with short histories and for products few people have bought
+\cite{wang2019kgat,wang2019kgcn}. Recent work questions how much these facts add in practice
+\cite{zhang2024kg4receval}. Graph neural networks (GNNs) are the usual way to combine the
+purchase graph with the KG. Each node gathers messages from its neighbours over several
+layers \cite{kipf2017gcn,hamilton2017graphsage,velickovic2018gat}. Heterogeneous GNNs extend
+this to graphs with several node and link types \cite{schlichtkrull2018rgcn,wang2019han,zhang2019hetgnn}.
+
+Figure~\ref{fig:kg} shows how a product enters our KG. Training purchases link users to the
+products they bought. Each product's Amazon metadata then gives its facts through fixed rules.
+The category is the product's deepest path in Amazon's category tree, linked to its parent
+paths. The brand is the \texttt{Brand} field, or the store name when it is missing, with name
+variants merged. Attributes such as colour and material come from the product details, and the
+instrument family records whether a product is an instrument or an accessory that serves one,
+read from its category, a ``for \dots'' phrase in the title, or the \texttt{Compatible Devices}
+field. Ratings, sales rank, price, \texttt{bought\_together} and the product text never enter
+the graph. Of 24,556 training products, 96.8\% have a category, 99.5\% a brand, 77.4\% at least
+one attribute and 38.8\% an instrument family.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../../data/visualizations/kg-gnn-v3-redesign/kg-build.pdf}
+\caption{How one training product, a pack of Fender guitar picks, enters the KG. (1) Its Amazon
+metadata, with the fields we leave out struck through. (2) The rules that turn fields into
+facts. (3) The product, its buyer and its facts in the training graph.}
+\label{fig:kg}
+\end{figure}
+
+We ask a narrow question on Amazon product data. \emph{How much does KG information improve a
+GNN recommender over collaborative filtering (CF), and why?} A fair answer needs a GNN that can use
+the KG and the same GNN without it. Building that pair raises three problems.
+
+\textbf{(C1) Facts are out of reach, and neighbourhood sizes are uneven.} Users link only to
+the products they bought. A brand or a category reaches a user after two hops and two
+averages, which weakens it. Neighbourhood sizes also vary by orders of magnitude. A popular
+product averages over thousands of buyers, and a brand over a handful of products. A plain mean
+lets the crowded relations drown the sparse ones.
+
+\textbf{(C2) Nodes have no content, and learned weights overfit.} HetGNN \cite{zhang2019hetgnn}
+encodes text and images attached to each node. Our protocol excludes product text, so every
+node is an ID. In an earlier diagnostic run of this project under the BPR loss
+\cite{rendle2009bpr}, a model with a weight matrix per relation and layer, in the style of R-GCN
+\cite{schlichtkrull2018rgcn}, scored NDCG@10 0.0191 against 0.0306 for the same model without
+matrices. A KG model that overfits would understate what the KG can add.
+
+\textbf{(C3) Neighbours and relations matter unequally.} A buyer, a brand and an instrument
+family should not count the same, and the purchase signal must not be crowded out. An earlier
+attention layer of ours, with learned weights over relation types, cut the weight of buyers to
+0.02--0.03 and scored no better than a plain mean.
+
+We address these with \sh{}, a heterogeneous GNN whose only learned parameters are node ID
+embeddings (Figure~\ref{fig:model}). Its base version adds the purchase message at full weight
+and the mean of the fact messages. We test three design options on top of it: direct
+user--fact links and a per-relation neighbour cap (C1), and a two-level attention without
+parameters (C3). Training hides each target purchase and every user--fact link through it.
+Run on the purchase graph alone, the same code gives the no-KG twin.
+
+Our findings on Musical\_Instruments validation are:
+\begin{itemize}
+\item Without the KG, our GNN ties LightGCN. With it, NDCG@10 rises by about 4\% and catalog
+coverage from 18\% to 26\%. The gain over CF comes from the KG, not from the GNN design.
+\item The gain is a trade. Shoppers who return to a category or brand they bought before gain a
+lot, and shoppers who move to something new lose a little.
+\item The KG does not help short histories more than long ones, and it does not help models
+detect brand-loyal shoppers, which LightGCN already does from purchases alone.
+\item The three design options tie the base version on accuracy. Popularity, carried by the
+length of product vectors, limits every model we trained.
+\end{itemize}
+
+% =====================================================================================
+\section{Problem definition}
+
+\textbf{Collaborative knowledge graph.} Let $G=(V,E,O_V,R_E)$ be a graph with node types
+$O_V$ and relation types $R_E$. In our graph, $O_V$ holds User, Product, CategoryPath, Brand,
+Attribute and InstrumentFamily. A purchase links a user and a product through \texttt{rated}
+and its reverse \texttt{rated\_by}. Facts link a product to its deepest category path
+(\texttt{belongs\_to}), its brand (\texttt{has\_brand}), its attributes (\texttt{has\_attribute})
+and its instrument family, either as the instrument itself (\texttt{is\_family}) or as an
+accessory that serves it (\texttt{serves\_family}). Category paths link to their parents. Every
+relation is stored in both directions. Only training purchases enter the graph.
+
+\textbf{Problem.} Given $G$ built from training purchases, learn a score $s(u,p)$ for every
+user $u$ and product $p$ such that ranking all products a user has not bought places the
+user's next purchase near the top.
+
+\textbf{Leakage rule.} When a training step learns from a purchase $(u,p)$, the graph that
+computes the scores must not contain $(u,p)$ in either direction, nor any user--fact pair
+$(u,p,x)$ derived from it. Otherwise the model reads the answer from the graph.
+
+% =====================================================================================
+\section{Model}
+
+We call the base design \sh{}-base and the base with all three design options \sh{}. Unless
+a table says otherwise, \sh{} means the full model. The model has four parts: user--fact pairs
+and the neighbour cap (C1), ID embeddings with propagation that has no weights (C2), two-level
+attention (C3), and the training objective. Figure~\ref{fig:model} shows each part. Product
+facts, in this paper, are a product's brand, category, attributes and instrument family,
+stored as (product, relation, value) triples.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../../data/visualizations/kg-gnn-v3-redesign/combined-model-shorter-version.pdf}
+\caption{\sh{}. (A) The collaborative KG built from training purchases. In training, the batch's
+target purchases are hidden in both directions together with their user--fact pairs, and each
+node keeps at most 20 random neighbours per relation. (B) Two propagation layers over learned ID
+vectors. The small graphs are illustrative. Below is the two-level attention at a product $v$.
+$\alpha$ weighs neighbours within a relation, $\beta$ mixes the fact relations, and the purchase
+message enters at full weight. Two of the four fact types are drawn. (C) Layer-2 vectors give the
+dot-product score used for the softmax loss in training and for ranking all products in validation.}
+\label{fig:model}
+\end{figure*}
+
+\subsection{User--fact pairs and the neighbour cap (C1)}
+
+\textbf{User--fact pairs.} For each training purchase $(u,p)$ and each fact $x$ of $p$ under a
+product-to-fact relation $r$, we add a pair $(u,p,x)$ of type $r$ to the user's input. There
+are five such types, one per product-to-fact relation: \texttt{belongs\_to}, \texttt{has\_brand},
+\texttt{has\_attribute}, \texttt{is\_family} and \texttt{serves\_family}. A fact enters once per
+purchase that carries it, so a brand bought three times counts three times. The Musical\_Instruments
+% Counts: len of \sh{}(...).user_fact_entries[r][0] on kg-v3-graph-mi-v8, design 'combined'.
+graph yields 1,656,660 pairs (389,615 category, 395,735 brand, 610,889 attribute, 66,028
+family and 194,393 serves-family).
+
+\textbf{Masking.} A training batch $\mathcal B$ hides its purchases from \texttt{rated} and
+\texttt{rated\_by} and hides every pair $(u,p,x)$ with $(u,p)\in\mathcal B$. Counts and
+attention weights are recomputed from what remains. The target product can still reach its
+user indirectly, through a fact the product shares with another of the user's purchases, but
+never through the hidden purchase itself.
+
+\textbf{Neighbour cap.} In each training step, after masking, each node keeps at most 20
+neighbours per graph relation, drawn at random and redrawn every step. A product with
+thousands of buyers then trains on a different small sample each time. Evaluation uses every
+neighbour. User--fact pairs are not capped.
+
+\subsection{Embeddings and propagation without weights (C2)}
+
+Each node $v$ of type $\tau(v)$ starts from a learned row $\bm h^{(0)}_v=\bm E_{\tau(v)}[v]\in\mathbb R^{64}$,
+initialised from $\mathcal N(0,0.1^2)$. The six tables hold $87{,}144\times 64=5{,}577{,}216$
+numbers, and these are the only learned parameters. Propagation applies no projection
+matrices. When node vectors are learned, a matrix $\bm W$ on top of $\bm E$ is another learned
+table, so it adds parameters without adding expressive power. LightGCN makes the same argument
+for purchase graphs \cite{he2020lightgcn} and LightKG for knowledge graphs \cite{li2025lightkg}.
+The model has two layers. Layer 1 applies ReLU and layer 2 does not, and the output of layer 2
+is the final vector $\bm z_v=\bm h^{(2)}_v$.
+
+\subsection{Two-level attention without parameters (C3)}
+
+Let $N_r(v)$ be the neighbours of $v$ under relation $r$ after masking and sampling, and let
+$\bm h$ denote layer $\ell-1$ vectors. Within a relation, each neighbour gets a weight from its
+similarity with $v$, and the relation message is the weighted sum:
+\begin{equation}
+\alpha_{vw}=\frac{\exp(\bm h_v^{\top}\bm h_w/\sqrt d)}{\sum_{w'\in N_r(v)}\exp(\bm h_v^{\top}\bm h_{w'}/\sqrt d)},\qquad
+\bm m^{r}_v=\sum_{w\in N_r(v)}\alpha_{vw}\,\bm h_w,
+\end{equation}
+with $d=64$. Across the fact relations $\mathcal F(v)$ that have at least one neighbour, a
+second softmax decides how the fact messages share their part:
+\begin{equation}
+\beta^{r}_v=\frac{\exp(\bm h_v^{\top}\bm m^{r}_v/\sqrt d)}{\sum_{r'\in\mathcal F(v)}\exp(\bm h_v^{\top}\bm m^{r'}_v/\sqrt d)}.
+\end{equation}
+The purchase message stays outside this softmax at full weight, because purchases carry most
+of the signal and must not compete with facts:
+\begin{equation}
+\bm h^{(\ell)}_v=\sigma_\ell\Big(\bm h_v+\bm m^{\mathrm{pur}}_v+\sum_{r\in\mathcal F(v)}\beta^{r}_v\,\bm m^{r}_v\Big),
+\end{equation}
+where $\bm m^{\mathrm{pur}}_v$ is the message over \texttt{rated} for a product and over
+\texttt{rated\_by} for a user, $\sigma_1$ is ReLU and $\sigma_2$ is the identity. For a user,
+$\mathcal F(u)$ holds the five user--fact types, and $\bm m^r_u$ is the $\alpha$-weighted sum of
+the fact vectors $\bm h_x$ over the user's visible pairs of type $r$. Fact nodes update by the
+same rule over their incoming relations. The attention has no parameters of its own. It
+compares vectors the embedding tables already hold. AGNN \cite{thekumparampil2018agnn} is close,
+with one learned temperature per layer.
+
+\subsection{Objective and training}
+
+The score is $s(u,p)=\bm z_u^{\top}\bm z_p$. Each batch $\mathcal B$ holds 1,024 training
+purchases and one uniform negative product per purchase, not one the user bought. The
+negatives $\mathcal N_{\mathcal B}$ are shared across the batch, and products the user bought
+are removed from each user's negatives:
+\begin{equation}
+\begin{split}
+\mathcal L={}&\frac{1}{|\mathcal B|}\sum_{(u,p^+)\in\mathcal B}\Big[\log\Big(e^{s(u,p^+)}+\!\!\sum_{n\in\mathcal N_{\mathcal B}\setminus\mathcal I_u}\!\!e^{s(u,n)}\Big)-s(u,p^+)\Big]\\
+&+\frac{\lambda}{|U_{\mathcal B}|+|P_{\mathcal B}|}\Big(\sum_{u\in U_{\mathcal B}}\lVert\bm h^{(0)}_u\rVert^2+\sum_{p\in P_{\mathcal B}}\lVert\bm h^{(0)}_p\rVert^2\Big),
+\end{split}
+\end{equation}
+where $\mathcal I_u$ holds the user's training products, $U_{\mathcal B}$ and $P_{\mathcal B}$
+are the distinct users and products, positives and negatives, in the batch, and $\lambda=10^{-5}$. We train with Adam
+\cite{kingma2015adam} at learning rate $5\cdot 10^{-4}$, check validation NDCG@10 after every
+epoch, keep the best epoch, and stop after 10 epochs without improvement or at 100 epochs.
+
+% =====================================================================================
+\section{Experiments}
+
+\subsection{Setup}
+
+\textbf{Data.} We use three categories of Amazon Reviews 2023 \cite{hou2024amazon}:
+Musical\_Instruments, Toys\_and\_Games and Electronics, each evaluated on its own. Each uses the
+published 5-core \texttt{last\_out} split. For each user, the last interaction is the test item, the
+one before it is the validation item, and the rest is training. We take the full splits, with
+no sampling of users or interactions. A rating of any value counts as a purchase. Only
+Musical\_Instruments has been run so far. Table~\ref{tab:data} gives the training graph.
+Under 0.03\% of user--product pairs hold a purchase. All results below are on the validation
+split. The test split has not been read.
+
+Category comes from Amazon's category tree. Brand names are merged by rules over case,
+punctuation and company suffixes. Attributes and instrument family come from rules over
+titles and product details. Hand checks of 50-product samples found the brand rule correct
+on 50 of 50 and the family rule on 48 of 50. We exclude average rating, rating count,
+bestseller rank, the \texttt{bought\_together} field and review aggregates, which carry
+popularity or the answer, and title, feature and description text, which the protocol
+excludes. Series and accessory facts are built in the graph but not used by any model here.
+
+\begin{table}[t]
+\caption{Training graphs. Blank cells: category not yet built.}
+\label{tab:data}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+ & Musical\_Instr. & Toys\_and\_Games & Electronics \\
+\midrule
+Users & 57,439 & \nr & \nr \\
+Products & 24,556 & \nr & \nr \\
+Category paths & 633 & \nr & \nr \\
+Brands & 4,090 & \nr & \nr \\
+Attributes & 414 & \nr & \nr \\
+Instrument families & 12 & \nr & \nr \\
+\midrule
+Purchases (\texttt{rated}) & 396,958 & \nr & \nr \\
+\texttt{belongs\_to} & 23,778 & \nr & \nr \\
+\texttt{category\_child\_of} & 631 & \nr & \nr \\
+\texttt{has\_brand} & 24,430 & \nr & \nr \\
+\texttt{has\_attribute} & 37,238 & \nr & \nr \\
+\texttt{is\_family} & 5,441 & \nr & \nr \\
+\texttt{serves\_family} & 9,745 & \nr & \nr \\
+\midrule
+Validation users & 57,377 & \nr & \nr \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Metrics.} For each validation user we score every product, remove the user's training
+products, and sort by score, breaking ties by product ID. NDCG@10 is the primary metric.
+HitRate@10 and CatalogCoverage@10, the share of products that appear in at least one user's
+top 10, are secondary. NDCG at 5 and 20 is reported only. Two further measures describe the
+trained models and never choose an epoch. Sampled AUC is the share of (purchase, random
+unbought product) pairs that a model orders correctly, over 2,000 fixed users and 100 negatives
+each, for training purchases and for validation purchases. Fact probes ask how much of a
+product's brand, category, attribute and instrument family its final vector encodes: a
+nearest-class-centroid classifier is fitted on part of the products and scored on the rest, by
+accuracy and macro-F1, with the majority-class rate as reference. We do not report F1@$K$.
+Each user has one validation product, so F1@10 equals $2\cdot$HitRate@10$/11$ and adds nothing. Users whose validation product never
+appears in training are excluded (62 of 57,439).
+
+\textbf{Baselines.} Popularity ranks products by training buyers. LightGCN
+\cite{he2020lightgcn} has three layers and the same softmax loss as our model, at learning rate
+0.001 and batch 2,048. It trains on the fixed purchase graph without batch masking, the
+protocol's approved exception for LightGCN. KG-only is a personalized PageRank \cite{tong2006rwr} over the same KG
+with restart probability 0.3 and fact links weighted 2, both chosen on validation. \sh{}-base is our model without the attention, the user--fact pairs and the cap. It
+adds the buyer message at full weight and the mean of the fact messages. \sh{}-base,
+no facts, is the same model on the purchase graph alone.
+
+\textbf{Uncertainty.} Learned models use seeds 42, 2026 and 3407. Our full model has seed 42
+only so far, and we mark every result that depends on it. Differences are paired bootstraps
+over per-user NDCG@10, with 10,000 resamples, seed 12345, and 95\% percentile intervals. We
+call a difference real when its interval excludes zero.
+
+\textbf{Implementation.} PyTorch. LightGCN, \sh{}-base and the no-facts model ran on
+NVIDIA Tesla T4 GPUs, and our model and its ablations on an NVIDIA RTX A4000. Our model
+trained for 25 epochs in 1.7 hours and selected epoch 15.
+
+\subsection{Main question. Does KG information improve on CF?}
+
+The project's main question asks whether KG information improves top-$K$ recommendation, in
+two ways: (a) the same GNN with and without facts, and (b) KG methods against methods with no
+KG. Table~\ref{tab:main} gives the results.
+
+\begin{table*}[t]
+\caption{Validation results, all ratings. Seeded rows give the mean over seeds 42, 2026 and
+3407, except \sh{} (seed 42 only). Last column: paired difference in NDCG@10 against LightGCN at
+seed 42, with its 95\% interval. Blank cells: category not yet run.}
+\label{tab:main}
+\footnotesize
+\begin{tabular}{llcccccc}
+\toprule
+Category & Method & NDCG@5 & NDCG@10 & NDCG@20 & HitRate@10 & Coverage@10 & $\Delta$NDCG@10 vs LightGCN \\
+\midrule
+\multirow{6}{*}{Musical\_Instruments}
+ & Popularity & 0.0121 & 0.0157 & 0.0195 & 0.0300 & 0.001 & $-0.0169$ \\
+ & LightGCN & 0.0263 & 0.0332 & 0.0406 & 0.0613 & 0.185 & -- \\
+ & KG-only (PPR) & 0.0264 & 0.0326 & 0.0393 & 0.0587 & \textbf{0.806} & $+0.0000$ ($-0.0010$, $+0.0011$) \\
+ & \sh{}-base, no facts & 0.0265 & 0.0332 & 0.0404 & 0.0608 & 0.147 & \\
+ & \sh{}-base & \textbf{0.0271} & \textbf{0.0345} & \textbf{0.0424} & 0.0636 & 0.262 & $+0.0020$ ($+0.0011$, $+0.0030$) \\
+ & \sh{} (seed 42) & \textbf{0.0271} & \textbf{0.0345} & 0.0422 & \textbf{0.0637} & 0.315 & $+0.0019$ ($+0.0009$, $+0.0029$) \\
+\midrule
+\multirow{6}{*}{Toys\_and\_Games}
+ & Popularity & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & LightGCN & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & KG-only (PPR) & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & \sh{}-base, no facts & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & \sh{}-base & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & \sh{} & \nr & \nr & \nr & \nr & \nr & \nr \\
+\midrule
+\multirow{6}{*}{Electronics}
+ & Popularity & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & LightGCN & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & KG-only (PPR) & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & \sh{}-base, no facts & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & \sh{}-base & \nr & \nr & \nr & \nr & \nr & \nr \\
+ & \sh{} & \nr & \nr & \nr & \nr & \nr & \nr \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{(a) With and without facts.} Facts help the GNN. Our model beats the same propagation
+without facts by $+0.0010$ ($+0.0001$, $+0.0018$) at seed 42. \sh{}-base beats it at all
+three seeds: $+0.0011$ ($+0.0002$, $+0.0019$), $+0.0014$ ($+0.0006$, $+0.0022$) and $+0.0015$
+($+0.0006$, $+0.0023$). Facts also raise catalog coverage, from 0.147 to 0.262 over three seeds for the base
+design. Switching all
+facts off in the trained model at scoring time drops NDCG@10 from 0.0345 to 0.0014. This
+measures how much the trained model relies on its fact inputs, not what the facts are worth:
+the model retrained without facts scores 0.0335.
+
+\textbf{(b) KG methods against methods without a KG.} Our model beats LightGCN by $+0.0019$
+and Popularity by $+0.0188$ ($+0.0176$, $+0.0200$) at seed 42. \sh{}-base beats LightGCN at
+seeds 42 and 2026 and ties it at seed 3407: $+0.0004$ ($-0.0005$, $+0.0013$). KG-only ties
+LightGCN at seeds 42 and 2026 and loses at seed 3407, $-0.0013$ ($-0.0024$, $-0.0003$), but it
+covers 81\% of the catalog. Our model beats KG-only by $+0.0019$ ($+0.0008$, $+0.0029$).
+
+\textbf{The GNN without facts is a CF model, and it ties LightGCN.} Against LightGCN, \sh{}-base
+without facts scores $+0.0010$ ($+0.0002$, $+0.0017$), $+0.0000$ ($-0.0008$, $+0.0008$) and
+$-0.0011$ ($-0.0019$, $-0.0003$) at the three seeds, and both average 0.0332. Our GNN design
+therefore adds nothing over CF on its own. Adding the KG to the same GNN gives the whole gain
+over LightGCN, about 4\% of NDCG@10 averaged over seeds, and raises coverage from 0.185 to 0.262.
+
+On validation, the answer to the main question is yes for the GNN and mixed for KG-only. Facts
+lift the GNN over its no-facts version at every seed we ran. Against LightGCN the full model
+gains about 6\% at its one seed so far, while \sh{}-base wins at two of three seeds.
+KG-only trades accuracy for coverage.
+
+\subsection{Where the gain comes from}
+
+To see why the KG helps, we split validation users by their validation purchase and compare
+\sh{}-base with its no-facts twin and with LightGCN, seed against seed. Table~\ref{tab:why} gives
+the mean difference over the three seeds. Every per-seed interval has the sign of the mean,
+except where marked.
+
+\begin{table}[t]
+\caption{Change in NDCG@10 by the user's validation purchase. Mean over seeds 42, 2026 and
+3407. $^\dagger$: one seed's 95\% interval includes zero.}
+\label{tab:why}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrcc}
+\toprule
+Validation purchase & Users & Base minus & Base minus \\
+ & & no facts & LightGCN \\
+\midrule
+Category bought before & 12,122 & $+0.0179$ & $+0.0166$ \\
+New category & 44,245 & $-0.0032$ & $-0.0029$ \\
+Brand bought before & 5,356 & $+0.0275$ & $+0.0255$ \\
+New brand & 35,570 & $-0.0035$ & $-0.0022$ \\
+\midrule
+1--4 training buyers & 5,457 & $+0.0004^\dagger$ & $+0.0002^\dagger$ \\
+5--19 training buyers & 18,188 & $+0.0025$ & $+0.0010^\dagger$ \\
+20--99 training buyers & 20,032 & $+0.0059$ & $+0.0048$ \\
+100+ training buyers & 13,700 & $-0.0065$ & $-0.0032^\dagger$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The KG gain is a trade. Users whose next purchase is in a category they bought before, 21\% of
+users, gain $+0.0179$. Users whose next purchase is from a brand they bought before gain
+$+0.0275$. Users who move to a new category or brand lose about $-0.003$. Without facts the
+model knows only which products the same users bought. With facts it also knows that two
+products share a brand or a category, so it can rank a product of a familiar brand or category
+even when few users bought that exact pair. Products with 5 to 99 training buyers gain, because
+they receive signal through their brand and category. The most popular products lose a little,
+because the model without facts already ranks them well. The gain over LightGCN splits the same
+way, which again places the difference between the two models in the KG. Users with no brand or
+category history for the target (unknown in our split) are left out of the table.
+
+\subsection{RQ1. Similar products}
+
+RQ1 asks how often models suggest a product of the same type as one the user already bought,
+against how often shoppers do. A type is the product's deepest category path. The
+second check moves one level up, but never above level 2 of the tree. Table~\ref{tab:rq1}
+gives, for each user, the share of top-10 items with a type that the user bought, counting only
+items that have a category, averaged over users.
+
+\begin{table}[t]
+\caption{RQ1. Share of top-10 items whose type the user already bought. ``Actual'': the same
+test on the user's validation purchase. Seeded methods: mean over seeds.}
+\label{tab:rq1}
+\small
+\begin{tabular}{lcc}
+\toprule
+Method & Deepest category & One level up \\
+\midrule
+Actual next purchase & 0.215 & 0.365 \\
+\midrule
+Popularity & 0.092 & 0.205 \\
+LightGCN & 0.263 & 0.431 \\
+KG-only (PPR) & 0.267 & 0.409 \\
+\sh{}-base, no facts & 0.251 & 0.415 \\
+\sh{}-base & 0.397 & 0.563 \\
+\sh{} (seed 42) & 0.407 & 0.574 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every learned model suggests same-type products more often than shoppers buy them. Methods
+without facts sit near 0.25 against an actual 0.215. Adding facts to the GNN raises the share
+to 0.407, almost twice the actual rate. The category facts pull recommendations toward the
+categories a user already knows, so each list holds fewer kinds of product than the user's
+next purchases do.
+
+\subsection{RQ2. Shoppers with few purchases}
+
+RQ2 asks whether KG information helps shoppers with short histories more than shoppers with
+long ones. Table~\ref{tab:rq2} splits users by training purchases.
+
+\begin{table*}[t]
+\caption{RQ2. NDCG@10 by training purchases (users per group in brackets), all at seed 42
+(KG-only has no seed), and paired differences with 95\% intervals.}
+\label{tab:rq2}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & 3 & 4--5 & 6--9 & 10+ \\
+ & (16,952) & (17,266) & (13,287) & (9,872) \\
+\midrule
+LightGCN & 0.0406 & 0.0356 & 0.0285 & 0.0190 \\
+KG-only (PPR) & 0.0389 & 0.0346 & 0.0298 & 0.0222 \\
+\sh{}-base, no facts & 0.0425 & 0.0366 & 0.0286 & 0.0194 \\
+\sh{} & 0.0431 & 0.0371 & 0.0300 & 0.0212 \\
+\midrule
+\multicolumn{5}{l}{\sh{} minus LightGCN} \\
+ & $+0.0025$ & $+0.0015$ & $+0.0015$ & $+0.0021$ \\
+ & {\scriptsize($+0.0005$, $+0.0045$)} & {\scriptsize($-0.0003$, $+0.0033$)} & {\scriptsize($-0.0003$, $+0.0034$)} & {\scriptsize($+0.0003$, $+0.0040$)} \\
+\multicolumn{5}{l}{\sh{} minus \sh{}-base, no facts} \\
+ & $+0.0006$ & $+0.0006$ & $+0.0014$ & $+0.0017$ \\
+ & {\scriptsize($-0.0013$, $+0.0024$)} & {\scriptsize($-0.0011$, $+0.0022$)} & {\scriptsize($-0.0002$, $+0.0030$)} & {\scriptsize($+0.0002$, $+0.0032$)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+We find no sign that facts help short histories more. Against its no-facts version, our model
+gains $+0.0006$ for users with 3 and with 4--5 purchases, with intervals that include zero, and
+$+0.0017$ for users with 10 or more, the only interval above zero. KG-only leads LightGCN only
+for 10 or more purchases, by $+0.0032$ ($+0.0009$, $+0.0054$). These rest on one seed and
+overlapping intervals, and we did not test the difference between groups directly, so the
+evidence points against the claim without settling it. All groups have at least 3 training
+purchases, so new shoppers are not covered.
+
+\subsection{RQ3. Brand loyalty}
+
+RQ3 asks whether models notice brand-loyal shoppers, those who bought one brand at least
+twice, and recommend that brand to them more than to other shoppers. Table~\ref{tab:rq3} gives
+the share of top-10 items from a brand the user bought, and from a type the user bought.
+
+\begin{table}[t]
+\caption{RQ3. Share of top-10 items from a past brand and of a past type, for loyal shoppers
+(one brand bought 2 or more times, 15,953 users) and others (41,424). Ratio: loyal over other,
+for past brand. Brands are the KG-v1 brands used by the project's RQ definitions. Seeded
+methods: mean over seeds.}
+\label{tab:rq3}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{2}{c}{Loyal} & \multicolumn{2}{c}{Other} & \\
+Method & Brand & Type & Brand & Type & Ratio \\
+\midrule
+Actual next purchase & 0.208 & 0.297 & 0.100 & 0.183 & 2.08 \\
+\midrule
+Popularity & 0.096 & 0.141 & 0.048 & 0.074 & 1.99 \\
+LightGCN & 0.236 & 0.361 & 0.113 & 0.225 & 2.09 \\
+KG-only (PPR) & 0.272 & 0.333 & 0.185 & 0.242 & 1.47 \\
+\sh{}-base, no facts & 0.221 & 0.348 & 0.104 & 0.214 & 2.12 \\
+\sh{}-base & 0.378 & 0.496 & 0.184 & 0.359 & 2.06 \\
+\sh{} (seed 42) & 0.381 & 0.489 & 0.193 & 0.375 & 1.98 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All learned models except KG-only recommend a past brand about twice as often to loyal
+shoppers as to others, the same ratio as real next purchases (2.08). So the models detect loyal
+shoppers, and LightGCN does it from purchases alone. Facts do not sharpen the distinction.
+They raise the brand share for everyone. Our model gives loyal shoppers 0.381 against an actual
+0.208, and other shoppers 0.193 against 0.100. The models closest to the actual brand shares are
+LightGCN and the no-facts GNN, and facts move every GNN further from them. Like shoppers,
+every model weighs type above brand. On RQ3's last part, KG models do not detect loyal
+shoppers better than models without a KG.
+
+\subsection{Analysis}
+
+\textbf{Ablation.} Table~\ref{tab:ablation} switches parts of the model on and off, each
+trained at seed 42. Attention, user--fact pairs and the cap, alone or together, stay within 0.0002 of
+our model's NDCG@10, and every interval against our model includes zero. Against \sh{}-base,
+attention alone loses $-0.0003$ ($-0.0005$, $-0.0001$), a small but real drop. The parts do change coverage. Attention and the cap raise it from 0.297 (\sh{}-base,
+seed 42) to 0.30 or more, and user--fact pairs alone lower it to 0.238. We also replaced the
+two layers with ten steps of restart propagation after APPNP \cite{klicpera2019appnp}, with
+symmetric normalization per relation and restart probability 0.3. It lost $-0.0009$, and
+$-0.0041$ when each node also kept a share of its own vector.
+
+\begin{table}[t]
+\caption{Ablation at seed 42. \sh{}-base has none of the three parts. $\Delta$: paired difference in NDCG@10 against our model, with
+its 95\% interval.}
+\label{tab:ablation}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lccc}
+\toprule
+Variant & NDCG@10 & Cov@10 & $\Delta$ \\
+\midrule
+\sh{} & 0.0345 & 0.315 & -- \\
+\sh{}-base & 0.0346 & 0.297 & $+0.0001$ {\scriptsize($-0.0004$, $+0.0006$)} \\
+Attention only & 0.0343 & 0.303 & $-0.0002$ {\scriptsize($-0.0007$, $+0.0003$)} \\
+User facts only & 0.0343 & 0.238 & $-0.0002$ {\scriptsize($-0.0008$, $+0.0005$)} \\
+Neighbour cap only & 0.0346 & 0.302 & $+0.0001$ {\scriptsize($-0.0006$, $+0.0007$)} \\
+Restart propagation & 0.0336 & 0.209 & $-0.0009$ {\scriptsize($-0.0019$, $-0.0000$)} \\
+Restart + self-links & 0.0304 & 0.153 & $-0.0041$ {\scriptsize($-0.0050$, $-0.0031$)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Which facts the model uses.} Removing one fact type from the trained model at scoring
+time costs NDCG@10 $-0.0115$ for brand, $-0.0055$ for category, $-0.0030$ for attribute and
+$-0.0009$ for instrument family, each with an interval below zero. The learned attention
+agrees with this order. Products give brand 0.34, category 0.32, attribute 0.23 and the two
+family relations 0.05 and 0.06 of the fact message. Users give category and brand 0.25 each,
+attribute 0.24, serves-family 0.15 and is-family 0.11. Products with 1--2 buyers weight their facts
+almost exactly like products with 10 or more, so the attention does not lean on facts more
+where purchases are scarce.
+
+\textbf{Popularity.} Most of the score comes from popular targets. Users whose validation
+product has 100 or more training buyers (13,700 users) score NDCG@10 0.108 under our model,
+against 0.020 for 20--99 buyers, 0.006 for 5--19 and 0.001 for 1--4. LightGCN shows the same
+shape (0.111, 0.014, 0.004 and 0.0002). The length of a product's final vector follows its buyer
+count, with Spearman correlation 0.73 in \sh{}-base and 0.56 in our model. Rescaling every
+product vector to length 1 at scoring time drops our model to 0.0159 and raises coverage to 0.89.
+Length therefore carries a large part of the ranking.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=5.2cm, xlabel={CatalogCoverage@10}, ylabel={NDCG@10},
+  xmin=0.1, xmax=1.0, ymin=0.012, ymax=0.036, legend pos=south west, legend style={font=\footnotesize},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=3}, grid=major, grid style={black!10}]
+\addplot[mark=*, thick, color={rgb,255:red,224;green,123;blue,26}] coordinates
+  {(0.297,0.0346) (0.336,0.0340) (0.389,0.0334) (0.450,0.0323) (0.612,0.0295) (0.860,0.0236) (0.965,0.0138)};
+\addlegendentry{\sh{}-base}
+\addplot[mark=square*, thick, color={rgb,255:red,44;green,109;blue,181}] coordinates
+  {(0.172,0.0326) (0.195,0.0323) (0.221,0.0316) (0.254,0.0306) (0.350,0.0283) (0.582,0.0234) (0.895,0.0138)};
+\addlegendentry{LightGCN}
+\node[font=\scriptsize, anchor=west] at (axis cs:0.30,0.0350) {$\gamma=0$};
+\node[font=\scriptsize, anchor=west] at (axis cs:0.62,0.0298) {$\gamma=0.5$};
+\node[font=\scriptsize, anchor=east] at (axis cs:0.95,0.0128) {$\gamma=1$};
+\end{axis}
+\end{tikzpicture}
+\caption{Accuracy against coverage as the length dial $\gamma$ grows, with scores
+$\bm z_u^{\top}\bm z_p/\lVert\bm z_p\rVert^{\gamma}$ at $\gamma\in\{0,0.1,0.2,0.3,0.5,0.75,1\}$. Seed 42.}
+\label{fig:dial}
+\end{figure}
+
+\textbf{Length dial.} Figure~\ref{fig:dial} divides each product score by the product vector's
+length raised to $\gamma$. Every $\gamma>0$ lowers NDCG@10 for both models, with intervals
+below zero (at $\gamma=0.1$, $-0.0006$ for \sh{}-base), and raises coverage. The \sh{}-base
+curve stays above LightGCN's at every coverage level. The two models also differ in
+architecture, learning rate and batch size, so the gap does not isolate the facts. No setting
+improves accuracy.
+
+\textbf{AUC and what the vectors encode.} Table~\ref{tab:auc} gives the sampled AUC and the
+fact probes at each model's selected epoch.
+
+\begin{table}[t]
+\caption{Sampled AUC (training and validation purchases) and fact-probe macro-F1 at the selected
+epoch. Seeded models: mean over seeds 42, 2026 and 3407; \sh{}: seed 42. Probe labels come from
+the KG for every model. Majority-class accuracy: brand 0.076, category 0.035, attribute 0.367,
+family 0.312.}
+\label{tab:auc}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{AUC} & \multicolumn{4}{c}{Probe macro-F1} \\
+Model & Train & Valid. & Brand & Categ. & Attr. & Family \\
+\midrule
+LightGCN & 0.985 & 0.848 & 0.191 & 0.130 & 0.041 & 0.438 \\
+\sh{}-base, no facts & 0.991 & 0.854 & 0.177 & 0.119 & 0.029 & 0.443 \\
+\sh{}-base & 0.993 & 0.871 & 0.610 & 0.595 & 0.120 & 0.812 \\
+\sh{} (seed 42) & 0.993 & 0.871 & 0.623 & 0.592 & 0.129 & 0.768 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+AUC tells the same story as NDCG@10. Without facts the GNN and LightGCN are close on validation
+(0.854 and 0.848), and the KG raises it to 0.871. The probes show what the KG adds to the
+vectors. Product vectors from the models without facts recover brand and category with
+macro-F1 below 0.2. With facts the scores rise to about 0.6, three to five times higher. The
+attribute probe is weak for every model, with accuracy below the majority rate, because a
+product's first attribute is a poor single label. All models reach a training AUC near 0.99
+against a validation AUC of 0.85 to 0.87. Validation NDCG@10 of \sh{} peaks at epoch 15 and does
+not improve in the 10 epochs after it. The models memorize training purchases even without
+weight matrices.
+
+\textbf{Sensitivity.} A sharper softmax lowered both \sh{}-base and LightGCN at seed 42.
+Temperature 0.5 gave 0.0323 and 0.0318, and 0.2 gave 0.0291 and 0.0306.
+
+% =====================================================================================
+\section{Related work}
+
+\textbf{Heterogeneous GNNs.} R-GCN \cite{schlichtkrull2018rgcn} learns one matrix per relation.
+HAN \cite{wang2019han} adds attention over neighbours and over meta-paths. HetGNN
+\cite{zhang2019hetgnn} samples a fixed number of neighbours per type by random walk with
+restart, encodes node content, and combines types with attention. Lv et al.
+\cite{lv2021progress} found that simpler versions of several such models match or beat the
+originals. We follow HetGNN's split into challenges and keep its per-type neighbour budget,
+but without content or learned weights.
+
+\textbf{KG recommenders.} KGCN \cite{wang2019kgcn} and KGNN-LS \cite{wang2019kgnnls} propagate
+item facts with learned weights. KGAT \cite{wang2019kgat} adds attention over KG triples and
+KGIN \cite{wang2021kgin} models user intents over relation paths. LightKG \cite{li2025lightkg}
+removes matrices and activations from a KG GNN and encodes each relation as a pair of scalars.
+Its authors argue that complex parts such as attention can hurt on sparse data, which matches our
+ablation. Zhang et al. \cite{zhang2024kg4receval} find that many KG recommenders lose little when
+the KG is removed. Our results agree on scale, since facts change NDCG@10 by 3--4\% against the same
+model without them.
+
+\textbf{Simplified GNNs.} SGC \cite{wu2019sgc} removes nonlinearities between layers. APPNP
+\cite{klicpera2019appnp} separates prediction from propagation by personalized PageRank.
+LightGCN \cite{he2020lightgcn} keeps only the embeddings and neighbour averaging on purchase
+graphs, improving on NGCF \cite{wang2019ngcf}. UltraGCN \cite{mao2021ultragcn} drops explicit
+message passing. AGNN \cite{thekumparampil2018agnn} computes attention from vector similarity.
+Our GNN follows these ideas on a heterogeneous KG.
+
+% =====================================================================================
+\section{Conclusion}
+
+We asked how much KG information improves a GNN recommender over collaborative filtering, and
+why. On Musical\_Instruments validation, our GNN without the KG ties LightGCN, and the same GNN
+with the KG gains about 4\% of NDCG@10 and recommends 26\% of the catalog against 18\%. The gain
+comes from the KG. It is a trade. Per user, those who return to a category or brand they bought
+before gain several times more than those who move to something new lose. The KG does
+not help short histories more than long ones, and it does not help detect brand-loyal shoppers.
+It also fills lists with familiar categories and brands at about twice the real rate. Attention,
+direct user--fact links and a neighbour cap tie the base design on accuracy.
+
+The main limit is popularity. Product vector length follows buyer count, and targets with
+fewer than 20 buyers score NDCG@10 of 0.006 or less under our model, \sh{}-base and LightGCN.
+We report one seed for the full model, validation results only, one of three categories, and
+no product text. Next steps are the two other categories, two more seeds for the full model, a
+test run fixed in advance, and losses aimed at rarely bought products, such as the contrastive
+term of LightKG \cite{li2025lightkg}.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

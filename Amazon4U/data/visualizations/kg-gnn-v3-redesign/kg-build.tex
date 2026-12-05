@@ -1,0 +1,90 @@
+% How one product enters the KG (paper, introduction). The record is the real metadata of
+% B00DDXJKCA from raw_meta_Musical_Instruments; its facts are the rows of
+% data/processed/kg-v3-graph-mi-v8/graph-facts.parquet for that product. Colours match
+% combined-model-shorter-version.tex. Build: tectonic kg-build.tex
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath}
+\usepackage[normalem]{ulem}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\renewcommand{\familydefault}{\sfdefault}
+
+\definecolor{user}{HTML}{4878BC}
+\definecolor{prod}{HTML}{D87983}
+\definecolor{cat}{HTML}{299F96}
+\definecolor{brand}{HTML}{76A65C}
+\definecolor{attr}{HTML}{9475B9}
+\definecolor{fam}{HTML}{D9A05A}
+\definecolor{ink}{HTML}{273749}
+\definecolor{muted}{HTML}{8A95A3}
+\definecolor{rule}{HTML}{C8D0DA}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={text=ink},
+  panel/.style={draw=rule,fill=white,rounded corners=3pt,line width=.7pt},
+  head/.style={font=\bfseries\footnotesize,anchor=west},
+  nd/.style={circle,draw=#1!85!black,fill=#1!24,minimum size=6mm,inner sep=0pt,font=\scriptsize},
+  lab/.style={font=\scriptsize,align=center},
+  rel/.style={font=\tiny\ttfamily,fill=white,inner sep=1pt},
+  flow/.style={-{Stealth[length=2mm]},draw=ink!80,line width=.8pt},
+  key/.style={font=\scriptsize\ttfamily,anchor=west},
+  val/.style={font=\scriptsize,anchor=west},
+}
+\newcommand{\gone}[1]{\textcolor{muted}{\sout{#1}}}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+% ---------------------------------------------------------------- 1. metadata record
+\path[panel] (0,5.05) rectangle (8.75,9.35);
+\node[head] at (.15,9.08) {\textcolor{muted}{1}\quad Amazon metadata of one training product};
+\node[key] at (.2,8.6) {title};        \node[val,text=muted] at (2.0,8.6) {Fender 355 Shape Guitar Picks, Thin, 12 Pack, Shell};
+\node[key] at (.2,8.2) {categories};   \node[val] at (2.0,8.2) {Musical Instruments $\rangle$ Instrument Accessories $\rangle$};
+                                       \node[val] at (2.0,7.88) {Guitar \& Bass Accessories $\rangle$ Picks \& Pick Holders $\rangle$ \textbf{Picks}};
+\node[key] at (.2,7.48) {Brand};       \node[val] at (2.0,7.48) {\textbf{Fender}};
+\node[key] at (.2,7.1) {Material Type};\node[val] at (2.0,7.1) {\textbf{Celluloid}};
+\node[key] at (.2,6.72) {Compatible};  \node[val] at (2.0,6.72) {\textbf{Guitar}};
+\draw[rule] (.2,6.43)--(8.2,6.43);
+\node[val,anchor=west,font=\scriptsize] at (.2,6.13) {Left out:\ \gone{average\_rating 4.6}\ \ \gone{rating\_number 115}\ \ \gone{price 7.97}};
+\node[val,anchor=west,font=\scriptsize] at (.2,5.75) {\gone{Best Sellers Rank 7,545}\ \ \gone{bought\_together}\ \ \gone{features, description}};
+\node[val,anchor=west,font=\tiny,text=muted] at (.2,5.33) {Title text is read only by the instrument-family rule, never as a model input.};
+
+% ---------------------------------------------------------------- 2. rules
+\draw[flow] (4.2,5.05)--(4.2,4.6);
+\path[panel,fill=black!2] (0,2.55) rectangle (8.75,4.6);
+\node[head] at (.15,4.33) {\textcolor{muted}{2}\quad Rules turn fields into facts};
+\node[lab,anchor=north west,align=left,font=\scriptsize] at (.2,4.08) {%
+  \textcolor{cat}{\textbf{category}}: the deepest path, linked to its parent paths\\
+  \textcolor{brand}{\textbf{brand}}: \texttt{Brand}, else \texttt{store}; name variants merged\\
+  \textcolor{attr}{\textbf{attribute}}: colour, material, strings, power, connector ($\ge 5$ products)\\
+  \textcolor{fam}{\textbf{family}}: the instrument itself (from its category), or an accessory\\
+  \hphantom{\textbf{family}: }that serves it (from ``for \dots'' in the title or \texttt{Compatible})};
+
+% ---------------------------------------------------------------- 3. the product in the graph
+\draw[flow] (4.2,2.55)--(4.2,2.2);
+\path[panel] (0,-1.65) rectangle (8.75,2.2);
+\node[head] at (.15,1.93) {\textcolor{muted}{3}\quad The product in the training graph};
+\node[nd=prod,minimum size=8mm] (p) at (4.2,.45) {$p$};
+\node[nd=user] (u) at (1.0,.45) {$u$};
+\node[nd=cat] (c) at (2.2,-.75) {};
+\node[nd=cat,minimum size=4.6mm] (c2) at (1.0,-.75) {};
+\node[nd=brand] (b) at (6.6,1.25) {};
+\node[nd=attr] (a) at (7.4,.45) {};
+\node[nd=fam] (f) at (6.2,-.75) {};
+\draw[draw=muted,line width=.9pt] (u)--node[rel,above] {rated} (p);
+\draw[draw=cat,line width=.9pt] (p)--node[rel,sloped,below] {belongs\_to} (c);
+\draw[draw=cat,line width=.8pt,densely dotted] (c)--(c2);
+\draw[draw=brand,line width=.9pt] (p)--node[rel,sloped,above] {has\_brand} (b);
+\draw[draw=attr,line width=.9pt] (p)--node[rel,above] {has\_attribute} (a);
+\draw[draw=fam,line width=.9pt] (p)--node[rel,sloped,below] {serves\_family} (f);
+\node[lab,below=1pt of c] {Picks};
+\node[lab,below=1pt of c2,text=muted] {parent};
+\node[lab,right=2pt of b] {Fender};
+\node[lab,below=1pt of a] {material=\\celluloid};
+\node[lab,below=1pt of f] {guitar};
+\node[lab,above=1pt of u] {buyer};
+\node[lab,above=2pt of p] {Fender 355 picks};
+\node[lab,text=muted,anchor=west,font=\tiny] at (.2,1.57) {Every link is also stored in reverse.};
+
+\end{tikzpicture}
+\end{document}

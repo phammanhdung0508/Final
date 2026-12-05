@@ -38,9 +38,12 @@ from types import SimpleNamespace
 import torch
 
 from scripts import kg_v3_graph
+from scripts.end_of_run_checks import end_of_run_checks
+from scripts.epoch_diagnostics import EpochDiagnostics
 from scripts.checkpoint_real_data import HETERO, LIGHTGCN, _fixture, _settings
 from scripts.graph_variants import ALL_DESIGNS, HILLCLIMB_DESIGNS, KG_V1, KG_V2_C, KG_V3, NO_METADATA, ROUND2_DESIGNS, ROUND3_DESIGNS, \
-    SCHEMAS, SchemaHeteroGNN, build_variant_graph
+    ROUND5_DESIGNS, ROUND6_DESIGNS, ROUND7_DESIGNS, ROUND8_DESIGNS, ROUND9_DESIGNS, ROUND10_DESIGNS, ROUND11_DESIGNS, \
+    PARAMETER_NAMES, SCHEMAS, SchemaHeteroGNN, build_variant_graph
 from scripts.profiling_data import ProfilingData
 from scripts.training_harness import PrivateRNG
 from scripts.training_run import BATCH_SIZE
@@ -147,8 +150,13 @@ def lightgcn_model(data, condition, seed, device, loss):
 def _plan_of(design):
     if design == LIGHTGCN_DESIGN:
         return 'docs/kg-gnn-v3-hillclimb.md'
-    if any(design in d.values() for d in (HILLCLIMB_DESIGNS, ROUND2_DESIGNS, ROUND3_DESIGNS)):
+    if any(design in d.values()
+           for d in (HILLCLIMB_DESIGNS, ROUND2_DESIGNS, ROUND3_DESIGNS, ROUND5_DESIGNS, ROUND6_DESIGNS)):
         return 'docs/kg-gnn-v3-hillclimb.md'
+    if design in ROUND7_DESIGNS.values() or design in ROUND8_DESIGNS.values() \
+            or design in ROUND9_DESIGNS.values() or design in ROUND10_DESIGNS.values() \
+            or design in ROUND11_DESIGNS.values():
+        return 'docs/kg-gnn-v3-redesign.md'
     if design.attention:
         return 'docs/attention-variant-plan.md'
     if design.time_rate is not None:
@@ -197,7 +205,15 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
         | ({} if negatives == 'uniform' else {'negatives': negatives}) \
         | ({'fact_penalty': FACT_PENALTY} if fact_penalty else {}) \
         | ({} if loss == 'bpr' else {'loss': loss})
-    del data
+    graph_of = model.graph
+    diagnostics = None if getattr(model, 'scores_by_history', False) else EpochDiagnostics(
+        graph_of.context, data.validation_targets(), graph_of.users,
+        graph_of.products if hasattr(graph_of, 'products') else graph_of.warm_items,
+        getattr(data, 'product_brands', None), getattr(data, 'product_categories', None),
+        *(_first_labels(getattr(graph_of, 'edges', {}), rel) for rel in ('has_attribute', 'is_family')))
+    fact_types = getattr(model, 'fact_types', ())
+    targets = data.validation_targets()
+    del data, graph_of
     epochs, selected = [], None
     status = 'run_complete'
     while trainer.selection.state['status'] != 'stopped':
@@ -210,18 +226,39 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
         record = {'epoch': log['epoch'], 'seconds': clock() - t0, 'empty_pool_skips': log['empty_pool_skips'],
                   'mean_total_loss': sum(s['total_loss'] for s in log['losses']) / len(log['losses']),
                   'overall_metrics': report['overall_metrics']}
+        for part in ('ranking_loss', 'reg_loss', 'fact_penalty_loss'):
+            if part in log['losses'][0]:
+                record[f'mean_{part}'] = sum(s[part] for s in log['losses']) / len(log['losses'])
+        if diagnostics is not None:
+            facts = {t: getattr(trainer.model, PARAMETER_NAMES[t]) for t in fact_types}
+            with torch.no_grad():
+                record['diagnostics'] = diagnostics.measure(*trainer.model.representations(), facts) \
+                    | diagnostics.ranking(report)
         if 'empty_history_pairs' in log['losses'][0]:
             record['empty_history_pairs'] = int(sum(s['empty_history_pairs'] for s in log['losses']))
         epochs.append(record)
         if trainer.best_model is not None and trainer.best_model['epoch'] == log['epoch']:
             selected = {'epoch': log['epoch'], **selected_record(report)}
         print(json.dumps({k: record[k] for k in ('epoch', 'seconds', 'mean_total_loss')}
-                         | {'NDCG@10': record['overall_metrics']['NDCG@10']}), file=stream, flush=True)
+                         | {'NDCG@10': record['overall_metrics']['NDCG@10']}
+                         | ({} if diagnostics is None else {k: record['diagnostics'][k]
+                                                            for k in ('auc_train', 'auc_validation')})),
+              file=stream, flush=True)
     model = None
     if model_out is not None and status == 'run_complete' and trainer.best_model is not None:
         model = save_model(trainer.best_model, model_out)
+    checks = {}
+    if diagnostics is not None and status == 'run_complete' and trainer.best_model is not None:
+        with torch.no_grad():
+            for name, p in trainer.model.named_parameters():
+                p.copy_(trainer.best_model['parameters'][name])
+            selected_report = evaluate_model(trainer.model, targets, chunk_users=1024)
+        if selected_report['overall_metrics'] != selected['overall_metrics']:
+            raise RuntimeError('the restored selected model does not reproduce its validation metrics')
+        checks = {'end_of_run_checks': {'epoch': trainer.best_model['epoch'],
+                                        **end_of_run_checks(trainer.model, targets, selected_report, diagnostics)}}
     attention = {}
-    if not lightgcn and ALL_DESIGNS[design].attention and trainer.best_model is not None:
+    if not lightgcn and (ALL_DESIGNS[design].attention or ALL_DESIGNS[design].link_attention) and trainer.best_model is not None:
         with torch.no_grad():
             for name, p in trainer.model.named_parameters():
                 p.copy_(trainer.best_model['parameters'][name])
@@ -237,7 +274,18 @@ def run(data_dir, manifest_sha256, device, *, graph, condition, learning_rate, s
             'selected_validation': selected and selected['overall_metrics'],
             'ndcg': selected and selected['per_user']['NDCG@10'],
             **{k: selected and selected[k] for k in ('per_user', 'top_20', 'selected_coverage', 'audit')}} \
-        | ({} if model_out is None else {'model': model}) | attention
+        | ({} if model_out is None else {'model': model}) | attention | checks
+
+
+def _first_labels(edges, relation):
+    """Each product's first (sorted) target over `relation`, or None when the graph has none."""
+    pairs = edges.get(relation)
+    if not pairs:
+        return None
+    labels = {}
+    for product, label in sorted(pairs):
+        labels.setdefault(product, label)
+    return labels
 
 
 def save_model(best, path):
