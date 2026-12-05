@@ -95,8 +95,59 @@ class Design:
     scoring: str = 'user_vector'
     # Purchase messages at weight 1, the fact relations' messages averaged as one added group.
     buyers_full_weight: bool = False
+    # Fact messages scaled by k / (k + buyers), so popular products lean on their buyers.
+    fact_shrinkage: Optional[float] = None
+    # Each training step hides this share of fact links, drawn anew; evaluation sees every link.
+    fact_dropout: Optional[float] = None
+    # Restart propagation (docs/kg-gnn-v3-redesign.md, idea A, after APPNP): `layers` steps of
+    # z <- (1 - restart) * (mixed, two-side-normalized neighbour messages) + restart * h; scores use the last z.
+    restart: Optional[float] = None
+    # With restart: each step also gives the node's own current vector an equal share.
+    self_links: bool = False
+    # Idea A2 of docs/kg-gnn-v3-redesign.md, on buyers_full_weight: within each link type, a node
+    # weighs its neighbours by softmax(own . neighbour / 8) instead of the plain mean, and its fact
+    # types share the fact message by softmax(own . type message / 8). Buyers stay at full weight.
+    # No new parameters.
+    link_attention: bool = False
+    # Idea B of docs/kg-gnn-v3-redesign.md, on buyers_full_weight: each user also takes, per fact
+    # type, the mean of the facts of the products it bought (one entry per purchase and fact). A
+    # batch's masked purchases also hide their entries, so a target never reaches its user.
+    user_facts: bool = False
+    # Idea C of docs/kg-gnn-v3-redesign.md (the part borrowed from HetGNN), on buyers_full_weight:
+    # each training step, every node averages over at most this many neighbours per link type,
+    # drawn anew after masking. Evaluation uses every neighbour.
+    neighbour_cap: Optional[int] = None
 
     def __post_init__(self):
+        if self.neighbour_cap is not None and (
+                type(self.neighbour_cap) is not int or self.neighbour_cap < 1 or not self.buyers_full_weight
+                or self.fact_shrinkage is not None
+                or self.fact_dropout is not None or self.product_id_dropout is not None
+                or self.time_rate is not None or self.layer_mean):
+            raise ValueError('a neighbour cap needs a positive integer on buyers_full_weight alone')
+        if self.user_facts and (not self.buyers_full_weight or self.fact_shrinkage is not None
+                                or self.fact_dropout is not None or self.product_id_dropout is not None
+                                or self.time_rate is not None or self.layer_mean):
+            raise ValueError('user facts need buyers_full_weight alone')
+        if self.link_attention and (not self.buyers_full_weight or self.fact_shrinkage is not None
+                                    or self.fact_dropout is not None or self.product_id_dropout is not None
+                                    or self.time_rate is not None or self.layer_mean):
+            raise ValueError('link attention needs buyers_full_weight alone')
+        if self.self_links and self.restart is None:
+            raise ValueError('self links are defined only for restart propagation')
+        if self.restart is not None and (
+                not 0.0 < self.restart < 1.0 or self.matrices or self.relu or self.layer_mean or self.attention
+                or self.time_rate is not None or not self.product_ids or self.product_id_dropout is not None
+                or self.scoring != 'user_vector' or self.buyers_full_weight or self.fact_shrinkage is not None
+                or self.fact_dropout is not None):
+            raise ValueError('restart propagation needs a share strictly between 0 and 1 on the plain linear '
+                             'no-matrices design, with no other switch')
+        if self.fact_dropout is not None and (not self.buyers_full_weight or self.fact_shrinkage is not None
+                                              or self.product_id_dropout is not None
+                                              or not 0.0 < self.fact_dropout < 1.0):
+            raise ValueError('fact dropout needs buyers_full_weight alone and a share strictly between 0 and 1')
+        if self.fact_shrinkage is not None and (not self.buyers_full_weight or not self.fact_shrinkage > 0):
+            raise ValueError('fact shrinkage needs buyers_full_weight and a positive k')
         if self.buyers_full_weight and (self.matrices or self.attention or self.scoring != 'user_vector'):
             raise ValueError('buyers_full_weight is defined only for the no-matrices user-vector design without attention')
         if self.scoring not in SCORING_RULES:
@@ -137,9 +188,49 @@ ROUND2_DESIGNS = {'item_attention': Design(matrices=False, scoring='item_attenti
                   'item_softmax': Design(matrices=False, scoring='item_softmax')}
 # Round 3: facts add to the buyers' message instead of sharing its weight.
 ROUND3_DESIGNS = {'buyers_full_weight': Design(matrices=False, buyers_full_weight=True)}
-ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS | TIME_DESIGNS | HILLCLIMB_DESIGNS | ROUND2_DESIGNS | ROUND3_DESIGNS
+# Round 5: facts help products with few buyers and hurt popular ones, so shrink them by buyer count.
+ROUND5_DESIGNS = {'fact_shrinkage': Design(matrices=False, buyers_full_weight=True, fact_shrinkage=50.0)}
+# Round 6: hide a random 30% of fact links at each training step, so facts help only where they carry signal.
+ROUND6_DESIGNS = {'fact_dropout': Design(matrices=False, buyers_full_weight=True, fact_dropout=0.3)}
+# Round 7 (docs/kg-gnn-v3-redesign.md, idea A): restart propagation over ten steps, without and with self-links.
+ROUND7_DESIGNS = {'restart': Design(matrices=False, relu=False, layers=10, restart=0.3),
+                  'restart_self_links': Design(matrices=False, relu=False, layers=10, restart=0.3, self_links=True)}
+# Round 8 (docs/kg-gnn-v3-redesign.md, idea A2): parameter-free attention over neighbours and fact types.
+ROUND8_DESIGNS = {'link_attention': Design(matrices=False, buyers_full_weight=True, link_attention=True)}
+# Round 9 (idea B): users read the facts of their purchases directly.
+ROUND9_DESIGNS = {'user_facts': Design(matrices=False, buyers_full_weight=True, user_facts=True)}
+# Round 10 (idea C): at most 20 neighbours per link type in each training step.
+ROUND10_DESIGNS = {'neighbour_cap': Design(matrices=False, buyers_full_weight=True, neighbour_cap=20)}
+# Round 11 (user, 2026-12-03, "combine all of it"): ideas A2, B and C together on buyers_full_weight.
+# Restart (idea A) replaces this propagation, so it cannot join; the length dial (idea E) is scoring-only.
+ROUND11_DESIGNS = {'combined': Design(matrices=False, buyers_full_weight=True, link_attention=True,
+                                      user_facts=True, neighbour_cap=20)}
+ALL_DESIGNS = DESIGNS | ATTENTION_DESIGNS | TIME_DESIGNS | HILLCLIMB_DESIGNS | ROUND2_DESIGNS | ROUND3_DESIGNS \
+    | ROUND5_DESIGNS | ROUND6_DESIGNS | ROUND7_DESIGNS | ROUND8_DESIGNS | ROUND9_DESIGNS | ROUND10_DESIGNS \
+    | ROUND11_DESIGNS
+ATTENTION_SCALE = EMBEDDING_DIM ** -0.5
 PURCHASE_RELATIONS = frozenset({'rated', 'rated_by'})
 BUYER_BUCKETS = ((1, 2), (3, 9), (10, None))
+
+
+def capped_links(src, dst, n_dst, cap, generator):
+    """A random `cap` of each destination's links (all of them when it has fewer), drawn from `generator`."""
+    order = torch.argsort(torch.rand(len(dst), generator=generator).to(dst.device))
+    order = order.index_select(0, torch.argsort(dst.index_select(0, order), stable=True))
+    d = dst.index_select(0, order)
+    count = torch.bincount(d, minlength=n_dst)
+    rank = torch.arange(len(d), device=d.device) - (torch.cumsum(count, 0) - count).index_select(0, d)
+    keep = torch.sort(order[rank < cap]).values
+    return src.index_select(0, keep), dst.index_select(0, keep)
+
+
+def segment_softmax(score, segment, n):
+    """Softmax of `score` within each value of `segment` (0 <= segment < n)."""
+    top = torch.full((n,), float('-inf'), device=score.device, dtype=score.dtype)
+    top = top.scatter_reduce(0, segment, score.detach(), reduce='amax', include_self=True)
+    e = torch.exp(score - top.index_select(0, segment))
+    total = torch.zeros(n, device=score.device, dtype=score.dtype).index_add(0, segment, e)
+    return e / total.index_select(0, segment)
 
 
 def recency_weights(users, times, rate):
@@ -312,7 +403,8 @@ class SchemaHeteroGNN(nn.Module):
                     params[f'{t}_b'] = nn.Parameter(torch.zeros(EMBEDDING_DIM, device=device))
                     # Zero query: every score starts at 0, so the first weights are equal.
                     params[f'{t}_q'] = nn.Parameter(torch.zeros(EMBEDDING_DIM, device=device))
-        if design.product_id_dropout is not None:
+        if design.product_id_dropout is not None or design.fact_dropout is not None \
+                or design.neighbour_cap is not None:
             # Its own stream, so the init draws and the trainer's streams are untouched.
             self.dropout_generator = torch.Generator(device='cpu').manual_seed(init_seed)
         if design.scoring == 'item_attention':
@@ -336,6 +428,8 @@ class SchemaHeteroGNN(nn.Module):
         self.rated_keys = u_src * self.n_products + p_dst
         self.rated_by_keys = u_dst * self.n_products + p_src
         self.supervision = SupervisionIndex(graph.context, graph.users, graph.products, device)
+        if design.user_facts:
+            self.user_fact_entries = self._user_fact_entries()
         if design.time_rate is not None:
             if graph.purchase_times is None:
                 raise ValueError('the time design needs the graph built with purchase times')
@@ -343,6 +437,39 @@ class SchemaHeteroGNN(nn.Module):
             self.rated_by_times = torch.tensor(
                 [graph.purchase_times[(users[u], products[p])] for p, u in zip(p_src.tolist(), u_dst.tolist())],
                 dtype=torch.long, device=device)
+
+    def _user_fact_entries(self):
+        """Per product-to-fact link type: (user, fact, purchase key), one row per purchase and fact."""
+        users, products = self.edges['rated']
+        out = {}
+        for rel, (src_t, dst_t) in self.relation_types.items():
+            if src_t != 'Product' or dst_t in ('User', 'Product') or not len(self.edges[rel][0]):
+                continue
+            src, dst = self.edges[rel]
+            order = torch.argsort(src, stable=True)
+            src, dst = src[order], dst[order]
+            degree = torch.bincount(src, minlength=self.n_products)
+            start = torch.cumsum(degree, 0) - degree
+            k = degree.index_select(0, products)
+            u = torch.repeat_interleave(users, k)
+            p = torch.repeat_interleave(products, k)
+            offset = torch.arange(len(u), device=u.device) - torch.repeat_interleave(torch.cumsum(k, 0) - k, k)
+            out[rel] = (u, dst.index_select(0, start.index_select(0, p) + offset), u * self.n_products + p)
+        return out
+
+    def _user_fact_messages(self, h, mask_keys):
+        """Sum over fact types of each type's mean, and how many types each user has."""
+        total = torch.zeros_like(h['User'])
+        types = torch.zeros(self.counts['User'], 1, device=total.device)
+        for rel, (u, f, keys) in self.user_fact_entries.items():
+            if mask_keys is not None:
+                keep = self._kept(keys, mask_keys)
+                u, f = u[keep], f[keep]
+            count = torch.bincount(u, minlength=self.counts['User']).to(total.dtype).unsqueeze(1)
+            sums = torch.zeros_like(total).index_add(0, u, h[self.relation_types[rel][1]].index_select(0, f))
+            total = total + sums / count.clamp(min=1.0)
+            types = types + (count > 0).to(total.dtype)
+        return total, types
 
     def _kept(self, keys, mask_keys):
         return ~torch.isin(keys, mask_keys)
@@ -366,11 +493,20 @@ class SchemaHeteroGNN(nn.Module):
         return recency_weights(users, times, self.design.time_rate)
 
     def forward(self, mask_keys: Optional[torch.Tensor] = None, record: Optional[dict] = None,
-                product_keep: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+                product_keep: Optional[torch.Tensor] = None,
+                fact_keep: Optional[Dict[str, torch.Tensor]] = None,
+                sample_neighbours: bool = False) -> Dict[str, torch.Tensor]:
         """Node representations; with attention, `record` receives each layer's relation weights.
 
         `product_keep` (one 0 or 1 per product) multiplies the product ID rows before propagation."""
         edges = self._masked_edges(mask_keys)
+        if fact_keep:
+            edges = {rel: (src[fact_keep[rel]], dst[fact_keep[rel]]) if rel in fact_keep else (src, dst)
+                     for rel, (src, dst) in edges.items()}
+        if sample_neighbours:
+            edges = {rel: capped_links(src, dst, self.counts[self.relation_types[rel][1]],
+                                       self.design.neighbour_cap, self.dropout_generator)
+                     for rel, (src, dst) in sorted(edges.items())}
         device = self.user_embeddings.device
         stats = {}
         for rel, (src, dst) in edges.items():
@@ -387,9 +523,19 @@ class SchemaHeteroGNN(nn.Module):
                          torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
         fact_active = {t: sum((stats[r][1] for r in self.incoming[t] if r not in PURCHASE_RELATIONS),
                               torch.zeros(self.counts[t], 1, device=device)) for t in self.node_types}
+        fact_scale = {t: 1.0 for t in self.node_types}
+        if self.design.fact_shrinkage is not None:
+            k = self.design.fact_shrinkage
+            for t in self.node_types:
+                buyers = sum((torch.bincount(edges[r][1], minlength=self.counts[t]).to(torch.float32).unsqueeze(1)
+                              for r in self.incoming[t] if r in PURCHASE_RELATIONS),
+                             torch.zeros(self.counts[t], 1, device=device))
+                fact_scale[t] = k / (k + buyers)
         h = {t: getattr(self, PARAMETER_NAMES[t]) for t in self.node_types}
         if product_keep is not None:
             h['Product'] = h['Product'] * product_keep
+        if self.design.restart is not None:
+            return self._restart_propagate(h, edges)
         layers = [h]
         matrices = self.design.matrices
         last = self.design.layers - 1
@@ -402,6 +548,10 @@ class SchemaHeteroGNN(nn.Module):
             for t in self.node_types:
                 if self.design.attention:
                     z = h[t] + self._attend(layer, t, h, edges, stats, record)
+                    nxt[t] = F.relu(z) if relu else z
+                    continue
+                if self.design.link_attention:
+                    z = h[t] + self._link_attend(t, h, edges, record, layer, mask_keys)
                     nxt[t] = F.relu(z) if relu else z
                     continue
                 z = F.linear(h[t], self_w[t], self_b[t]) if matrices else h[t]
@@ -420,7 +570,10 @@ class SchemaHeteroGNN(nn.Module):
                     else:
                         messages = messages + mean
                 divisor = fact_active[t] if self.design.buyers_full_weight else active[t]
-                z = z + purchases + messages / divisor.clamp(min=1.0)
+                if self.design.user_facts and t == 'User':
+                    extra, types = self._user_fact_messages(h, mask_keys)
+                    messages, divisor = messages + extra, divisor + types
+                z = z + purchases + fact_scale[t] * messages / divisor.clamp(min=1.0)
                 nxt[t] = F.relu(z) if relu else z
             h = nxt
             layers.append(h)
@@ -429,6 +582,89 @@ class SchemaHeteroGNN(nn.Module):
         for t in self.node_types:
             _check_finite(h[t], f'forward representation for {t}')
         return h
+
+    def _restart_propagate(self, h, edges):
+        """Idea A of docs/kg-gnn-v3-redesign.md. Counts come from `edges`, so they follow the masking.
+
+        Per link type r, a link u -> v carries 1 / sqrt(d_r(u) d_r(v)). A node mixes its buyers'
+        sum and the mean over its fact types of each type's sum in equal shares (with self-links,
+        its own current vector takes an equal share too), and a missing group cedes its share."""
+        device = h['User'].device
+        operators, active = {}, {}
+        for rel, (src, dst) in edges.items():
+            src_t, dst_t = self.relation_types[rel]
+            out_deg = torch.bincount(src, minlength=self.counts[src_t]).to(torch.float32)
+            in_deg = torch.bincount(dst, minlength=self.counts[dst_t]).to(torch.float32)
+            weight = torch.rsqrt(out_deg.index_select(0, src) * in_deg.index_select(0, dst))
+            operators[rel] = torch.sparse_coo_tensor(torch.stack([dst, src]), weight,
+                                                     (self.counts[dst_t], self.counts[src_t])).coalesce()
+            active[rel] = (in_deg > 0).to(torch.float32).unsqueeze(1)
+        shares = {}
+        for t in self.node_types:
+            zero = torch.zeros(self.counts[t], 1, device=device)
+            buyers = sum((active[r] for r in self.incoming[t] if r in PURCHASE_RELATIONS), zero).clamp(max=1.0)
+            fact_types = sum((active[r] for r in self.incoming[t] if r not in PURCHASE_RELATIONS), zero)
+            facts = (fact_types > 0).to(torch.float32)
+            own = 1.0 if self.design.self_links else 0.0
+            total = own + buyers + facts
+            # A node with no group and no self-link keeps only its restart term.
+            total = torch.where(total > 0, total, torch.ones_like(total))
+            shares[t] = (own / total, buyers / total, facts / total / fact_types.clamp(min=1.0))
+        alpha = self.design.restart
+        z = h
+        for _ in range(self.design.layers):
+            nxt = {}
+            for t in self.node_types:
+                own, buyers, facts = shares[t]
+                mixed = own * z[t]
+                for rel in self.incoming[t]:
+                    sent = torch.sparse.mm(operators[rel], z[self.relation_types[rel][0]])
+                    mixed = mixed + (buyers if rel in PURCHASE_RELATIONS else facts) * sent
+                nxt[t] = (1.0 - alpha) * mixed + alpha * h[t]
+            z = nxt
+        for t in self.node_types:
+            _check_finite(z[t], f'forward representation for {t}')
+        return z
+
+    def _link_attend(self, t, h, edges, record, layer, mask_keys=None):
+        """Buyers' attention-weighted sum at full weight, plus the fact types' attention-weighted mix.
+
+        With user facts, each of a user's (visible purchase, fact) types joins the fact mix as one more type."""
+        target = h[t]
+        purchases = torch.zeros_like(target)
+        fact_rels, fact_msgs, fact_active = [], [], []
+        for rel in self.incoming[t]:
+            src, dst = edges[rel]
+            sent = h[self.relation_types[rel][0]].index_select(0, src)
+            score = (sent * target.index_select(0, dst)).sum(dim=1) * ATTENTION_SCALE
+            weight = segment_softmax(score, dst, self.counts[t])
+            message = torch.zeros_like(target).index_add(0, dst, sent * weight.unsqueeze(1))
+            if rel in PURCHASE_RELATIONS:
+                purchases = purchases + message
+            else:
+                fact_rels.append(rel)
+                fact_msgs.append(message)
+                fact_active.append(torch.bincount(dst, minlength=self.counts[t]) > 0)
+        if self.design.user_facts and t == 'User':
+            for rel, (u, f, keys) in self.user_fact_entries.items():
+                if mask_keys is not None:
+                    keep = self._kept(keys, mask_keys)
+                    u, f = u[keep], f[keep]
+                sent = h[self.relation_types[rel][1]].index_select(0, f)
+                score = (sent * target.index_select(0, u)).sum(dim=1) * ATTENTION_SCALE
+                weight = segment_softmax(score, u, self.counts[t])
+                fact_rels.append(f'user_{rel}')
+                fact_msgs.append(torch.zeros_like(target).index_add(0, u, sent * weight.unsqueeze(1)))
+                fact_active.append(torch.bincount(u, minlength=self.counts[t]) > 0)
+        if not fact_rels:
+            return purchases
+        msgs, active = torch.stack(fact_msgs), torch.stack(fact_active)
+        scores = (msgs * target.unsqueeze(0)).sum(dim=2) * ATTENTION_SCALE
+        scores = scores.masked_fill(~active, float('-inf')).masked_fill(~active.any(dim=0, keepdim=True), 0.0)
+        weights = torch.softmax(scores, dim=0) * active
+        if record is not None:
+            record[(layer, t)] = (fact_rels, weights.detach())
+        return purchases + (weights.unsqueeze(-1) * msgs).sum(dim=0)
 
     def _attend(self, layer, t, h, edges, stats, record):
         rels = self.incoming[t]
@@ -568,7 +804,13 @@ class SchemaHeteroGNN(nn.Module):
         if self.design.product_id_dropout is not None:
             draw = torch.rand(self.n_products, 1, generator=self.dropout_generator)
             keep = (draw >= self.design.product_id_dropout).to(torch.float32).to(self.product_embeddings.device)
-        h = self.forward(mask_keys, product_keep=keep)
+        fact_keep = None
+        if self.design.fact_dropout is not None:
+            fact_keep = {rel: (torch.rand(len(src), generator=self.dropout_generator) >= self.design.fact_dropout)
+                         .to(src.device) for rel, (src, _) in sorted(self.edges.items())
+                         if rel not in PURCHASE_RELATIONS}
+        h = self.forward(mask_keys, product_keep=keep, fact_keep=fact_keep,
+                         sample_neighbours=self.design.neighbour_cap is not None)
         if self.scores_by_history:
             loss = self._history_batch_loss(h['Product'], users, positives, negatives)
         else:

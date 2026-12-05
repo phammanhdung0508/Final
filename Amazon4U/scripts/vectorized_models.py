@@ -96,7 +96,10 @@ class RankingLoss:
 
 
 LOSSES = {'bpr': RankingLoss(), 'softmax_dot': RankingLoss('softmax'),
-          'softmax_cos': RankingLoss('softmax', temperature=0.1, cosine=True)}
+          'softmax_cos': RankingLoss('softmax', temperature=0.1, cosine=True),
+          # Round 6: the dot-product softmax at sharper temperatures.
+          'softmax_dot_t0.5': RankingLoss('softmax', temperature=0.5),
+          'softmax_dot_t0.2': RankingLoss('softmax', temperature=0.2)}
 
 
 def scoring_tables(loss, user_table, item_table):

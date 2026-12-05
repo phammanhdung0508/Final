@@ -49,6 +49,44 @@ The user raised the cap to 51,000 s ("yes, i still have plenty quota. so you can
 no-facts tests"). Runs 41 to 43 are runs 31 to 33. Runs 44 to 46 are their spares. Runs
 31 to 33 stay in batch 5, refused and never run.
 
+Round 5, batch 7 (`graph_variants.ROUND5_DESIGNS`), scales each product's fact messages by
+k / (k + buyers) with k = 50, because facts helped validation targets with few buyers and hurt
+those with 100 or more. Run 47 is `fact_shrinkage` on `kg_v3`, `softmax_dot`, seed 42; run 48
+is its spare. It fits the 51,000 s cap; no-facts it equals `buyers_full_weight`, so runs 41 to
+43 remain its no-facts twin.
+
+Round 6, batch 8, tunes the dot-product softmax temperature for KG + GNN and LightGCN alike:
+`buyers_full_weight` on `kg_v3` at temperatures 0.5 and 0.2 (runs 49, 50) and LightGCN at the
+same two (runs 51, 52), seed 42. Runs 53 to 56 are their spares. The user raised the cap to
+66,000 s on 2026-12-01 ("ok, raising the cap to 66,000"). Fact dropout
+(`graph_variants.ROUND6_DESIGNS`) is planned once the winning temperature is known.
+
+Batch 8 found temperature 1 best for both models, so batch 9 runs `fact_dropout` (30% of fact
+links hidden per training step) on `kg_v3` with `softmax_dot`, seed 42: run 57, spare 58,
+under the same 66,000 s cap.
+
+Run 57 scored 0.0349 against run 19's 0.0346 (paired difference +0.0003, 95% interval -0.0002
+to +0.0007), so batch 10 confirms it at seeds 2026 and 3407 (runs 59, 60; spares 61, 62).
+On a graph without facts `fact_dropout` equals `buyers_full_weight` exactly, so runs 41 to 43
+stay its no-facts twin, and LightGCN at temperature 1 (runs 21, 29, 30) stays its baseline.
+
+Batch 11 (round 7, `graph_variants.ROUND7_DESIGNS`, docs/kg-gnn-v3-redesign.md idea A) tries
+restart propagation on `kg_v3` with `softmax_dot`, seed 42: without self-links (run 63) and
+with them (run 64); runs 65 and 66 are their spares, and runs 67 and 68 second spares, added
+after runs 63 and 65 failed before training. Kaggle's quota is used up, so batch 11
+runs on Vast.ai (`amazon4u_vast`), whose spending is a dollar ledger; the bundle still
+carries the hill-climb's 66,000 s cap field, which the Vast launcher does not use.
+
+Batch 12 (round 8, `graph_variants.ROUND8_DESIGNS`, idea A2) tries parameter-free link
+attention on `buyers_full_weight`, `kg_v3`, `softmax_dot`, seed 42: run 69, spares 70 and 71.
+It runs on Vast.ai under the user's unattended go-ahead of 2026-12-03.
+Batch 13 (round 9, `graph_variants.ROUND9_DESIGNS`, idea B) adds direct user-to-fact
+messages on `buyers_full_weight`, seed 42: run 72, spares 73 and 74, under the same go-ahead.
+Batch 14 (round 10, `graph_variants.ROUND10_DESIGNS`, idea C's borrowed part) caps each
+node at 20 sampled neighbours per link type in training: run 75, spares 76 and 77.
+Batch 15 (round 11, `graph_variants.ROUND11_DESIGNS`) combines ideas A2, B and C at the
+user's request ("new idea combine all of it", 2026-12-03): run 78, spares 79 and 80.
+
 `RUNS` holds one row per run, and each batch has its own plan: `plan(manifest, batch)` lists
 only that batch's runs, so batch 1's plan digest is the one its approval holds. The kernel,
 graph dataset, graph check, per-graph bookings and queue limit are step 4's
@@ -86,7 +124,8 @@ from multiautoresearch.adapters.amazon4u_profile import KaggleDatasetCli, launch
 from multiautoresearch.adapters.amazon4u_training import training_ledger
 from scripts.checkpoint_real_data import HETERO, LIGHTGCN
 from scripts.graph_check_run import LIGHTGCN_DESIGN
-from scripts.graph_variants import HILLCLIMB_DESIGNS, ROUND2_DESIGNS, ROUND3_DESIGNS
+from scripts.graph_variants import HILLCLIMB_DESIGNS, ROUND2_DESIGNS, ROUND3_DESIGNS, ROUND5_DESIGNS, ROUND6_DESIGNS, \
+    ROUND7_DESIGNS, ROUND8_DESIGNS, ROUND9_DESIGNS, ROUND10_DESIGNS, ROUND11_DESIGNS
 from scripts.training_run import BATCH_SIZE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -138,11 +177,41 @@ RUNS.update({27: Run('kg_v3', 'buyers_full_weight', 2026, 5, loss='softmax_dot')
 RUNS.update({r + 7: RUNS[r]._replace(repeats=r) for r in range(27, 34)})
 RUNS.update({r + 10: RUNS[r]._replace(batch=6) for r in range(31, 34)})
 RUNS.update({r + 3: RUNS[r]._replace(repeats=r) for r in range(41, 44)})
+RUNS.update({47: Run('kg_v3', 'fact_shrinkage', 42, 7, loss='softmax_dot'),
+             48: Run('kg_v3', 'fact_shrinkage', 42, 7, repeats=47, loss='softmax_dot')})
+RUNS.update({49: Run('kg_v3', 'buyers_full_weight', 42, 8, loss='softmax_dot_t0.5'),
+             50: Run('kg_v3', 'buyers_full_weight', 42, 8, loss='softmax_dot_t0.2'),
+             51: Run('no_metadata', LIGHTGCN_DESIGN, 42, 8, loss='softmax_dot_t0.5'),
+             52: Run('no_metadata', LIGHTGCN_DESIGN, 42, 8, loss='softmax_dot_t0.2')})
+RUNS.update({r + 4: RUNS[r]._replace(repeats=r) for r in range(49, 53)})
+RUNS.update({57: Run('kg_v3', 'fact_dropout', 42, 9, loss='softmax_dot'),
+             58: Run('kg_v3', 'fact_dropout', 42, 9, repeats=57, loss='softmax_dot')})
+RUNS.update({59: Run('kg_v3', 'fact_dropout', 2026, 10, loss='softmax_dot'),
+             60: Run('kg_v3', 'fact_dropout', 3407, 10, loss='softmax_dot')})
+RUNS.update({r + 2: RUNS[r]._replace(repeats=r) for r in (59, 60)})
+RUNS.update({63: Run('kg_v3', 'restart', 42, 11, loss='softmax_dot'),
+             64: Run('kg_v3', 'restart_self_links', 42, 11, loss='softmax_dot')})
+RUNS.update({r + 2: RUNS[r]._replace(repeats=r) for r in (63, 64)})
+# Second spares: runs 63 and 65 both failed before training on Vast.ai (docs/kg-gnn-v3-redesign.md).
+RUNS.update({r + 4: RUNS[r]._replace(repeats=r) for r in (63, 64)})
+# Batch 12 (idea A2): run 69, spares 70 and 71.
+RUNS.update({69: Run('kg_v3', 'link_attention', 42, 12, loss='softmax_dot')})
+RUNS.update({r: RUNS[69]._replace(repeats=69) for r in (70, 71)})
+# Batch 13 (idea B): run 72, spares 73 and 74.
+RUNS.update({72: Run('kg_v3', 'user_facts', 42, 13, loss='softmax_dot')})
+RUNS.update({r: RUNS[72]._replace(repeats=72) for r in (73, 74)})
+# Batch 14 (idea C): run 75, spares 76 and 77.
+RUNS.update({75: Run('kg_v3', 'neighbour_cap', 42, 14, loss='softmax_dot')})
+RUNS.update({r: RUNS[75]._replace(repeats=75) for r in (76, 77)})
+# Batch 15 (ideas A2, B and C combined, user request 2026-12-03): run 78, spares 79 and 80.
+RUNS.update({78: Run('kg_v3', 'combined', 42, 15, loss='softmax_dot')})
+RUNS.update({r: RUNS[78]._replace(repeats=78) for r in (79, 80)})
 # One ledger for the whole hill-climb. Batch 6's cap was raised by the user (2026-12-01).
-BATCHES = {1: 43200, 2: 43200, 3: 43200, 4: 43200, 5: 43200, 6: 51000}
+BATCHES = {1: 43200, 2: 43200, 3: 43200, 4: 43200, 5: 43200, 6: 51000, 7: 51000, 8: 66000, 9: 66000, 10: 66000, 11: 66000, 12: 66000, 13: 66000, 14: 66000, 15: 66000}
 DESIGNS_OF_BATCH = {1: HILLCLIMB_DESIGNS, 2: ROUND2_DESIGNS, 3: ROUND3_DESIGNS,
                     4: {**ROUND3_DESIGNS, LIGHTGCN_DESIGN: None}, 5: {**ROUND3_DESIGNS, LIGHTGCN_DESIGN: None},
-                    6: ROUND3_DESIGNS}
+                    6: ROUND3_DESIGNS, 7: ROUND5_DESIGNS, 8: {**ROUND3_DESIGNS, LIGHTGCN_DESIGN: None}, 9: ROUND6_DESIGNS, 10: ROUND6_DESIGNS,
+                    11: ROUND7_DESIGNS, 12: ROUND8_DESIGNS, 13: ROUND9_DESIGNS, 14: ROUND10_DESIGNS, 15: ROUND11_DESIGNS}
 APPROVAL_KEYS = {'schema_version', 'batch', 'plan_sha256', 'source_bundle_sha256', 'dataset_ref',
                  'dataset_manifest_sha256', 'graph_dataset_ref', 'graph_manifest_sha256', 'cap_gpu_seconds',
                  'approved_by', 'approved_on', 'statement'}

@@ -34,9 +34,9 @@ def lightgcn(seed, loss):
 
 
 class LossRegistry(unittest.TestCase):
-    def test_three_losses_and_bpr_is_the_default(self):
-        self.assertEqual(LOSSES, {'bpr': RankingLoss(), 'softmax_dot': RankingLoss('softmax', 1.0, False),
-                                  'softmax_cos': RankingLoss('softmax', 0.1, True)})
+    def test_round_4_losses_stay_and_bpr_is_the_default(self):
+        self.assertLessEqual({'bpr': RankingLoss(), 'softmax_dot': RankingLoss('softmax', 1.0, False),
+                              'softmax_cos': RankingLoss('softmax', 0.1, True)}.items(), LOSSES.items())
         graph, _ = facts_graph(2)
         self.assertEqual(SchemaHeteroGNN(graph, 2, CPU).loss, RankingLoss())
 

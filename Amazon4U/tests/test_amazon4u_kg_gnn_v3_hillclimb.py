@@ -96,10 +96,10 @@ class KgGnnV3HillclimbTests(ProfileCase):
             self.assertFalse({'stage', 'negatives', 'fact_penalty'} & set(s))
         self.assertEqual(p['batches'], {'1': {'runs': [1, 2, 3, 4, 5, 6], 'cap_gpu_seconds': 43200}})
         self.assertNotEqual(hc.plan_sha256(self.sha, 1), fixes.plan_sha256(self.sha))
-        for run in (0, 47):
+        for run in (0, 81):
             with self.assertRaises(Amazon4UError):
                 hc.run_spec(run, self.sha)
-        for batch in (0, 7):
+        for batch in (0, 16):
             with self.assertRaises(Amazon4UError):
                 hc.plan(self.sha, batch)
 
@@ -175,6 +175,99 @@ class KgGnnV3HillclimbTests(ProfileCase):
         self.assertEqual(p['spares'], {'44': 41, '45': 42, '46': 43})
         self.assertEqual(p['batches'], {'6': {'runs': list(range(41, 47)), 'cap_gpu_seconds': 51000}})
         self.assertEqual(hc.plan(self.sha, 5)['batches']['5']['cap_gpu_seconds'], 43200)
+
+    def test_batch_7_is_fact_shrinkage_on_kg_v3_at_seed_42_and_a_spare(self):
+        p = hc.plan(self.sha, 7)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [47, 48])
+        self.assertEqual(runs[47], runs[48])
+        self.assertEqual({k: runs[47][k] for k in ('graph', 'design', 'loss', 'seed', 'learning_rate')},
+                         {'graph': 'kg_v3', 'design': 'fact_shrinkage', 'loss': 'softmax_dot', 'seed': 42,
+                          'learning_rate': 0.0005})
+        self.assertEqual(p['spares'], {'48': 47})
+        self.assertEqual(p['batches'], {'7': {'runs': [47, 48], 'cap_gpu_seconds': 51000}})
+
+    def test_batch_8_tunes_the_temperature_for_both_learned_models_under_the_raised_cap(self):
+        p = hc.plan(self.sha, 8)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), list(range(49, 57)))
+        self.assertEqual({r: (runs[r]['graph'], runs[r]['design'], runs[r]['loss'], runs[r]['seed'])
+                          for r in range(49, 53)},
+                         {49: ('kg_v3', 'buyers_full_weight', 'softmax_dot_t0.5', 42),
+                          50: ('kg_v3', 'buyers_full_weight', 'softmax_dot_t0.2', 42),
+                          51: ('no_metadata', 'lightgcn', 'softmax_dot_t0.5', 42),
+                          52: ('no_metadata', 'lightgcn', 'softmax_dot_t0.2', 42)})
+        for r in range(49, 53):
+            self.assertEqual(runs[r + 4], runs[r])
+        self.assertEqual(p['batches'], {'8': {'runs': list(range(49, 57)), 'cap_gpu_seconds': 66000}})
+
+    def test_batch_9_is_fact_dropout_at_temperature_1_and_a_spare(self):
+        p = hc.plan(self.sha, 9)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [57, 58])
+        self.assertEqual(runs[57], runs[58])
+        self.assertEqual({k: runs[57][k] for k in ('graph', 'design', 'loss', 'seed')},
+                         {'graph': 'kg_v3', 'design': 'fact_dropout', 'loss': 'softmax_dot', 'seed': 42})
+        self.assertEqual(p['batches'], {'9': {'runs': [57, 58], 'cap_gpu_seconds': 66000}})
+
+    def test_batch_10_confirms_fact_dropout_at_the_other_two_seeds(self):
+        p = hc.plan(self.sha, 10)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        nine = {int(r): s for r, s in hc.plan(self.sha, 9)['runs'].items()}
+        self.assertEqual(sorted(runs), [59, 60, 61, 62])
+        self.assertEqual({runs[r]['seed'] for r in (59, 60)}, {2026, 3407})
+        for r in (59, 60):
+            self.assertEqual({k: v for k, v in runs[r].items() if k != 'seed'},
+                             {k: v for k, v in nine[57].items() if k != 'seed'})
+            self.assertEqual(runs[r + 2], runs[r])
+
+    def test_batch_11_is_restart_propagation_without_and_with_self_links_and_spares(self):
+        p = hc.plan(self.sha, 11)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [63, 64, 65, 66, 67, 68])
+        self.assertEqual({r: runs[r]['design'] for r in (63, 64)}, {63: 'restart', 64: 'restart_self_links'})
+        for r in (63, 64):
+            self.assertEqual({k: runs[r][k] for k in ('graph', 'loss', 'seed', 'learning_rate')},
+                             {'graph': 'kg_v3', 'loss': 'softmax_dot', 'seed': 42, 'learning_rate': 0.0005})
+            self.assertEqual(runs[r + 2], runs[r])
+            self.assertEqual(runs[r + 4], runs[r])
+        self.assertEqual(p['batches'], {'11': {'runs': [63, 64, 65, 66, 67, 68], 'cap_gpu_seconds': 66000}})
+
+    def test_batch_12_is_link_attention_and_two_spares(self):
+        p = hc.plan(self.sha, 12)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [69, 70, 71])
+        self.assertEqual({k: runs[69][k] for k in ('graph', 'design', 'loss', 'seed', 'learning_rate')},
+                         {'graph': 'kg_v3', 'design': 'link_attention', 'loss': 'softmax_dot', 'seed': 42,
+                          'learning_rate': 0.0005})
+        self.assertEqual(runs[70], runs[69])
+        self.assertEqual(runs[71], runs[69])
+        self.assertEqual(hc.plan(self.sha, 11)['batches'],
+                         {'11': {'runs': [63, 64, 65, 66, 67, 68], 'cap_gpu_seconds': 66000}})
+
+    def test_batch_13_is_user_facts_and_two_spares(self):
+        p = hc.plan(self.sha, 13)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [72, 73, 74])
+        self.assertEqual((runs[72]['design'], runs[72]['loss'], runs[72]['seed']), ('user_facts', 'softmax_dot', 42))
+        self.assertEqual(runs[73], runs[72])
+        self.assertEqual(runs[74], runs[72])
+
+    def test_batch_14_is_the_neighbour_cap_and_two_spares(self):
+        p = hc.plan(self.sha, 14)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [75, 76, 77])
+        self.assertEqual((runs[75]['design'], runs[75]['loss'], runs[75]['seed']), ('neighbour_cap', 'softmax_dot', 42))
+        self.assertEqual(runs[76], runs[75])
+        self.assertEqual(runs[77], runs[75])
+
+    def test_batch_15_is_the_combined_design_and_two_spares(self):
+        p = hc.plan(self.sha, 15)
+        runs = {int(r): s for r, s in p['runs'].items()}
+        self.assertEqual(sorted(runs), [78, 79, 80])
+        self.assertEqual((runs[78]['design'], runs[78]['loss'], runs[78]['seed']), ('combined', 'softmax_dot', 42))
+        self.assertEqual(runs[79], runs[78])
+        self.assertEqual(runs[80], runs[78])
 
     def test_earlier_batches_keep_the_bpr_recipe(self):
         for batch in (1, 2, 3):
