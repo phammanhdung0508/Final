@@ -1,0 +1,954 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{report}
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage{booktabs}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\setstretch{1.35}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{FSB}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{15pt}
+
+\newcommand{\essaytitle}{Developing a dashboard to analyze and track customer shopping sentiment over time in e-commerce}
+\title{\essaytitle}
+\author{\vspace{2em}\normalsize
+  \begin{tabular}{@{}l@{\hspace{0.8em}}l@{}}
+    Author: & Phạm Mạnh Dũng - 25MSA33050 \\
+    Supervisor: & TS. TRẦN THANH TRÚC \\
+    Class: & MSA30DN
+  \end{tabular}}
+\date{\includegraphics[width=0.25\textwidth]{figures/logo.png}}
+\hypersetup{pdftitle={\essaytitle}}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\maketitle
+\begin{abstract}
+An overall star rating can hide a recent change in customer feedback. This project develops Fretline Customer Insights, a staff dashboard that compares periods of archived Amazon reviews and lets staff trace a change from the review count to the topic, product, and original comment. In the Musical Instruments archive, the share of low ratings among reviews tagged for build quality and durability rose even as the number of low ratings fell. The product view led to two reports of strings breaking. The reports gave staff a reason to investigate the listing, but did not prove a defect. A separate staff workflow combines a graph-based recommender and a rating predictor to display ranked products with estimated stars without treating either output as historical review evidence. The dashboard shows which reviews contributed to a change. The study does not establish why the change occurred or whether the dashboard improves staff decisions.
+\end{abstract}
+\clearpage
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\chapter{Introduction}
+
+A product's overall star rating can remain high even when low ratings become more common in recent weeks. For an e-commerce staff member, the overall score leaves two questions unanswered: when did the feedback change, and which products or issues deserve a closer look? Written reviews may help answer the second question, but reading them one by one makes it difficult to distinguish a recurring concern from an isolated comment. Alium's interviews with Voice of Customer software buyers report a similar problem: collecting feedback does not remove the manual work of interpreting open-ended comments \cite{alium-voc}.
+
+This project develops Fretline Customer Insights, a staff dashboard for analyzing historical e-commerce reviews. A rating trend gives staff a better starting point when they can see how many reviews it represents and read the comments for the products involved. Fretline links period comparisons to those reviews. Staff can use the links to decide where to look, but the dashboard cannot diagnose a defect.
+
+\section{What customer shopping sentiment means in this project}
+
+In this essay, \emph{customer shopping sentiment} refers to positive or negative evaluations that customers express in reviews. The dashboard uses observed star ratings as a proxy for those evaluations. In particular, the share of one- and two-star reviews indicates how common low ratings are among the reviews in scope. It does not measure a customer's emotions directly. A customer may give a guitar four stars while criticizing the packaging. The overall rating does not capture that criticism, and the word \emph{packaging} alone cannot tell us whether the comment is positive or negative.
+
+Keung et al. use one- and two-star reviews as negative examples and four- and five-star reviews as positive examples for a binary sentiment task \cite{keung2020}. Fretline does not train a text classifier for that task. It counts observed ratings and uses keyword matches to help staff find comments on a topic. The resulting trends describe reviews in the available extract, not all shoppers who bought or considered the products. Research on self-selection in online product reviews explains why the people who post ratings may differ from those who do not \cite{hu2017}.
+
+\section{From a change in ratings to an investigation}
+
+The dashboard uses a historical Amazon Reviews 2023 extract of 119,491 reviews covering 1,222 products across electric guitars, guitar strings, and headphones. Staff can compare adjacent periods of equal length and view weekly or monthly trends in review volume, average rating, and low-rating share. The dashboard shows review counts alongside the measures so staff can tell whether a change is based on a few reviews or a much larger group.
+
+A rise in low ratings gives staff a starting point. If low ratings become more common in reviews tagged \emph{missing parts}, for example, staff can open the topic, identify products with matching reviews, and read the original comments. One reviewer might report a missing component. Another might say that no parts were missing. The topic tag helps locate both comments but does not tell them apart. The optional Ask VOC assistant can help find and cite relevant evidence, while the original reviews remain available for staff to check.
+
+\section{Where recommendation and rating prediction fit}
+
+Historical feedback describes what reviewers actually reported. Fretline's Recommendation Preferences page answers a separate question: how might a particular shopper rate a recommended product? A knowledge-graph recommender supplies a ranked list. A separate long short-term memory model, or LSTM, uses the shopper's earlier ratings to estimate a rating between one and five for each supported product. The page shows those estimates without changing the recommendation order.
+
+The rank shows how the recommender orders candidates. The estimated rating shows how favorably the rating model expects the shopper to rate a particular product. Neither is a calibrated probability that the shopper will like it. The dashboard keeps both model outputs separate from historical trends and does not count predictions as observed customer feedback.
+
+\section{Project question and scope}
+
+The project asks: \textbf{How can an e-commerce dashboard help staff identify changes in rating-based customer feedback and trace them to the reviews behind those changes?} Chapters 2 and 3 establish what staff need to see and how the dashboard measures change. Chapters 4--6 explain the knowledge graph, recommender, and rating predictor that support the separate Recommendation Preferences workflow; none of those models supplies evidence for the historical trends. Chapter 7 tests what the review archive and the model benchmarks can each show. Chapter 8 then shows how staff use the application to inspect that evidence.
+
+The project shows how staff can inspect historical feedback from a defined review extract. It does not establish the causes of rating changes, whether the trends represent all shoppers, or whether the dashboard saves staff time. Those claims need evidence beyond the archived reviews and model evaluations.
+
+\chapter{Background and requirements}
+
+A staff member who notices a drop in ratings needs to decide what to investigate. That decision calls for more than a score. Staff need to know when the change occurred, which reviews contributed to it, and whether the comments point to a recurring problem. This chapter uses those questions to derive requirements for the Voice of Customer dashboard.
+
+\section{Voice of Customer analytics in e-commerce}
+
+Voice of Customer (VOC) analytics organizes customer feedback so staff can identify patterns and decide where to investigate. Feedback can come from surveys, support conversations, and public reviews. The Qualtrics guide describes monitoring changes in satisfaction and examining feedback about particular products or features \cite{qualtrics-voc}. Fretline applies that workflow to a narrower source: archived product reviews. It does not collect live feedback or combine the archive with support tickets, returns, or surveys.
+
+The value of those reviews depends on whether staff can connect a summary to the comments it represents. Buyers interviewed by Alium describe manual work interpreting open-ended feedback even after collecting it through a VOC platform \cite{alium-voc}. Those interviews motivate the need for a way to narrow a review search. They do not establish how long the same work takes in Fretline or whether the dashboard reduces that time.
+
+\section{Why a single rating is not enough}
+
+\subsection{An overall average can hide a recent change}
+
+A lifetime average combines old and recent reviews. A product with many older five-star reviews can retain a high average even if low ratings become more common in recent weeks. A change in the mean can also conceal changes in the rating distribution. For example, a period of mostly three-star reviews and a period split evenly between one- and five-star reviews have the same mean, but only the second contains one-star reviews. The dashboard therefore needs a date range, a comparable earlier period, and measures that show both the average and the prevalence of low ratings.
+
+The number of reviews matters when staff interpret a change. One low rating among five reviews and twenty among a hundred both produce a 20\% low-rating share. Staff should be able to see the denominators rather than read those percentages as equally informative. Visible counts do not fix selection bias. People who post reviews may differ from people who do not \cite{hu2017}. The dashboard can show changes among posted reviews, but it cannot infer how satisfaction changed among all shoppers.
+
+\subsection{A rating change does not explain itself}
+
+A rise in low ratings tells staff that unfavorable feedback became more common in the selected reviews. It does not identify what went wrong. Comments can mention several aspects of the same purchase, and the author's opinion can differ across them. Research on aspect-based sentiment analysis treats finding what a review discusses and determining its polarity as separate tasks \cite{pontiki2014}. Fretline's keyword rules do the narrower job of finding comments that mention a topic. A match for \emph{packaging} may point to praise or criticism. Staff need access to the original text before interpreting the match.
+
+\section{What outside evidence supports the problem}
+
+Alium's interviews with Voice of Customer software buyers identify a problem before any choice of interface: collecting feedback does not remove the work of interpreting what customers wrote \cite{alium-voc}. The interviews support that general problem. They do not show how often e-commerce staff miss changes in star ratings, how long staff spend tracing a change to its source, or whether this dashboard would help them do it faster. The Qualtrics guide describes monitoring feedback over time and examining it for specific products or features \cite{qualtrics-voc}. The guide helps define the work, but is not an evaluation of how well a particular tool performs it.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Outside evidence for the problem and its limits.}
+\label{tab:voc-pain-evidence}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.35\linewidth}p{0.37\linewidth}@{}}
+\toprule
+Source & What it supports & What it does not establish \\
+\midrule
+Alium \cite{alium-voc} & Buyers report that interpreting open-ended feedback still takes manual work. & How much time staff spend tracing rating changes. \\
+Qualtrics \cite{qualtrics-voc} & Comparing feedback over time and examining it by subject are VOC tasks. & That Fretline does those tasks better than other tools. \\
+Hu et al. \cite{hu2017} & Online ratings can reflect who chooses to post a review. & How much selection affects this particular archive. \\
+Pontiki et al. \cite{pontiki2014} & A comment's subject and the opinion about it are separate questions. & The accuracy of Fretline's keyword rules. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These sources inform different decisions (Table~\ref{tab:voc-pain-evidence}). The buyer interviews help explain why a summary must lead back to written feedback. Research on self-selection sets a boundary on who the summary describes. The distinction between a subject and an opinion explains why staff need the original comment even after the topic has been assigned. The dashboard is designed to help staff find the relevant evidence, not to determine whether a reviewer was right or what caused the reported problem.
+
+\section{When a searchable list is enough}
+
+A staff member who already knows the listing and wants reports of strings snapping can start with a searchable list. A product filter and a search term may be enough. A direct search can even find a useful comment that a topic rule misses. Making staff start from a trend chart would add a step without answering their question.
+
+A different task begins without a product name or a search term. Staff know only that something might have changed. A list of low-star reviews helps them read the negative accounts, but it cannot by itself distinguish more low ratings from a higher share of low ratings. The share requires the other matching reviews in the denominator. Even after staff choose a term, they need to apply the same rule in both periods to make the results comparable. These are the steps the dashboard supports. It keeps the searchable list for checking the evidence and following leads outside the topic rules. Chapter~\ref{ch:application} compares those two starting points using an archived case.
+
+\section{Dashboard requirements}
+
+These problems lead to four requirements. Each describes what staff must be able to see or check.
+
+\begin{enumerate}
+\item \textbf{Compare feedback across time.} Let staff choose a date range and compare it with the immediately preceding period of equal length. Offer weekly and monthly views. Show review volume, mean star rating, and one- and two-star share with the counts needed to interpret them. If a period has no reviews, do not display its missing rating measure as zero.
+\item \textbf{Identify topics and products for investigation.} Show topics whose low-rating share rose across the comparison periods, provided both periods have enough matching reviews. Show the number of matching reviews and which products they concern. Describe the result as a change among tagged reviews, not as proof that a topic caused the low ratings.
+\item \textbf{Keep the original evidence reachable.} Let staff move from a summary to the relevant product and original reviews without losing the relevant date or topic filters. If Ask VOC supplies an answer, give staff citations they can check against the returned evidence. Keep the dashboard usable without the optional assistant.
+\item \textbf{Separate observed feedback from model estimates.} Display estimated ratings beside the existing recommendation list in a dedicated view. Do not count them as posted reviews, add them to historical trend measures, or display them as like or dislike probabilities.
+\end{enumerate}
+
+These requirements define what the project can test. A period comparison can be checked against the underlying review counts, and a link can be checked against the records it opens. Whether the workflow helps staff reach better decisions or saves them time is a separate question. To check a period comparison against its source reviews, staff need to know which records count and how the two periods are defined. Chapter~\ref{ch:data-and-measurement} sets out those rules.
+
+\chapter{Data and measurement}\label{ch:data-and-measurement}
+
+The dashboard measures changes in posted feedback, while the models learn from benchmark interactions. Both use data from Amazon Reviews 2023 \cite{hou2024}, but they use different records for different purposes. Keeping those sources separate prevents a model estimate from being counted as a customer review and prevents a held-out interaction from becoming a training edge or history event.
+
+\section{Two data sources for two tasks}
+
+\paragraph{Archived reviews for the dashboard.} Fretline uses a filtered Musical Instruments extract containing 119,491 reviews for 1,222 products across electric guitars, guitar strings, and headphones. A record contains the product identifier, star rating, review title and text, timestamp, verified-purchase flag, and helpful-vote count. The extract omits reviewer IDs. During import, the dashboard joins each review to its product title using \texttt{parent\_asin}, then stores the records in a separate SQLite database. These are historical reviews, not live storefront activity or a complete record of customer feedback.
+
+\paragraph{Published benchmark splits for the models.} The recommendation and rating experiments use the published Amazon Reviews 2023 five-core, leave-last-out benchmark. Its interaction rows contain \texttt{user\_id}, \texttt{parent\_asin}, \texttt{rating}, and \texttt{timestamp}, but no review text. The published training, validation, and test assignments are preserved. The recommendation study evaluates Musical Instruments, Toys and Games, and Sports and Outdoors separately. The rating prediction experiment uses Musical Instruments. The dashboard does not use the benchmark rows to calculate its historical review measures.
+
+\subsection{What the archive includes and leaves out}
+
+The extract keeps reviews for products in selected catalog paths. Electric guitars are represented by the Solid Body path. The strings include electric, acoustic, bass, and classical guitar strings. The headphone group includes general, DJ, and professional headphones. The extract does not sample all Musical Instruments products or attempt to preserve the category's product mix. The earliest archived review is dated 31 May 2002 and the latest is dated 6 September 2023 in UTC. Those dates describe the archive as a whole. They do not show that each listing has reviews throughout the period \cite{amazon4u-voc-methods,hou2024}.
+
+\begin{table}[htbp]
+\centering
+\caption{Review counts by product group in the VOC archive. These count posted reviews, not shoppers or purchases.}
+\label{tab:voc-archive-groups}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Product group & Archived reviews \\
+\midrule
+Electric guitars & 18,250 \\
+Guitar strings & 74,316 \\
+Headphones & 26,925 \\
+\midrule
+Total & 119,491 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Strings account for most reviews in Table~\ref{tab:voc-archive-groups}. The dashboard counts each matching review once, rather than giving each listing or product group equal weight. If the mix of products reviewed changes between two periods, the overall average can move even if the ratings for individual products do not. Staff can narrow the question to a single listing before treating that change as evidence about the product.
+
+The archive contains 109,559 reviews marked as verified purchases. Staff can use the flag to see whether a pattern also appears in the verified subset. The flag does not establish that the reviewer's account is accurate. Helpful votes can order comments for reading, but do not weight the average or the low-rating share. Because the archive omits reviewer identifiers, the dashboard cannot track individuals across comments or match them to anonymous benchmark profiles \cite{amazon4u-voc-methods,amazon4u-voc-preferences}.
+
+\subsection{Why the benchmark stays separate}
+
+A product identifier can refer to the same listing in both sources, but the records are not interchangeable. An archived comment about a recommended item is evidence about that listing, not evidence that the selected shopper wrote it. A benchmark rating can be a model target even if the dashboard holds no comment for the item. The staff interface matches records by product to help staff find comments, without joining shoppers to comments \cite{hou2024,amazon4u-voc-preferences}.
+
+\section{Comparing feedback across time}
+
+The dashboard compares the selected date range with the immediately preceding period of the same length \cite{amazon4u-voc-methods}. For example, if staff select 1 to 30 June, the previous period is 2 to 31 May. Both endpoints are inclusive. The app interprets calendar dates in UTC and defaults to the 90 days ending on the newest review date in the selected extract when neither date is supplied. This default matters because the archive does not collect reviews up to the current day. Trend charts group the selected records into Monday-based weeks or calendar months. Staff can use a trend point to inspect the date range that point represents.
+
+The current and previous periods use the same active filters. These can restrict the reviews by source, product, topic, rating, verified-purchase status, or text search. The comparison describes the resulting set. For instance, when staff filter to one- and two-star reviews, a low-rating share of 100\% describes that selection, not all reviews for the product.
+
+\subsection{What changes when staff apply a filter}
+
+A product filter confines the comparison to one listing. A topic filter keeps reviews that match its keyword rules, whether the words express praise or criticism. A text search keeps reviews containing the search text. A review must meet all active restrictions to enter a comparison; the denominator in each period is the number of reviews remaining after those restrictions \cite{amazon4u-voc-methods}.
+
+The product investigation summary and the comments below it can answer different questions. The summary describes the selected product and period. Staff can narrow the comments to a star rating or search term without changing what the summary represents. The summary shows how common low ratings were in the period, while the filtered list makes a smaller set of comments easier to read \cite{amazon4u-voc-methods}.
+
+\section{What the dashboard measures}
+
+The dashboard reports three measures for the reviews that match the current filters:
+
+\begin{description}
+\item[Review volume.] The number of matching reviews. The difference between periods is a change in the number of reviews, not in the number of sales. The dashboard reports a relative percentage change only when the earlier review count is nonzero.
+\item[Average star rating.] The sum of the star ratings divided by the number of reviews. The dashboard expresses the difference between periods in rating points.
+\item[Low-rating share.] The percentage of matching reviews that give one or two stars. The dashboard expresses the difference between periods in percentage points. For example, a shift from 10\% to 15\% is an increase of five percentage points.
+\end{description}
+
+The average and low-rating share are unavailable when the period contains no matching reviews; they are not zero. Staff read each measure alongside its review count. A change in the mix of products reviewed can move an aggregate even if individual products have not changed. Product filters help examine that possibility, but the comparison does not establish a cause.
+
+\subsection{A worked comparison with the archive}
+
+Table~\ref{tab:voc-measurement-worked} reconstructs the calculation for the durability case in Chapter~\ref{ch:evaluation}. Each window contains 90 calendar days. For the topic without any other restriction, the earlier share uses 64 as its numerator and 141 as its denominator. The later share uses 19 and 35. The increase is 8.9 percentage points after rounding. Using 141 as the denominator for both periods would not reproduce the dashboard's figures \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Durability-tagged reviews under different filters. The previous period is 11 March to 8 June 2023. The current period is 9 June to 6 September 2023.}
+\label{tab:voc-measurement-worked}
+\begin{tabular}{@{}p{0.35\linewidth}rrr@{}}
+\toprule
+Filter & Previous low / all & Current low / all & Change in share \\
+\midrule
+All durability-tagged reviews & 64 / 141 & 19 / 35 & +8.9 points \\
+Verified purchases only & 62 / 124 & 18 / 34 & +2.9 points \\
+Ernie Ball Earthwood Silk Steel listing & 3 / 4 & 2 / 2 & +25.0 points \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the verified subset, the earlier share is 50.0\% and the later share is 52.9\%. The share still rises, but by less than in the unrestricted comparison. At the string listing, both later tagged reviews have low ratings, compared with three of four earlier reviews. The difference in share looks much larger, but rests on six reviews. The listing-level calculation shows what the change would be; the rising-issue list would omit the topic under that restriction because neither period has the required five reviews. Staff can still read the listing's comments. The threshold governs what appears in the issue list, not whether those comments matter \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+Zero matches are different from zero low ratings. If two matching reviews both give five stars, the low-rating share is zero and the average is five. If no reviews match, the count is zero but neither rating measure exists. Similarly, a product with no archive coverage is not a product with no complaints. The archive has no record on which to base that claim \cite{amazon4u-voc-methods,amazon4u-voc-preferences}.
+
+\section{From review text to topics}
+
+Rather than estimating sentiment by aspect \cite{pontiki2014}, Fretline identifies topic mentions using case-insensitive whole-word and phrase rules applied to review titles and text \cite{amazon4u-voc-methods}. The rules cover topics such as sound quality, shipping and packaging, and missing parts. A review may match several topics, but it contributes at most once to each topic's count. The rules retain the matched term so the evidence behind a tag can be traced. A tag indicates that the review mentions something associated with the topic, not whether the reviewer approves of it.
+
+For each topic, the dashboard computes the low-rating share among matching reviews in each period. A topic is listed as rising only if the current share is higher and both periods meet the minimum review count. The default is five matching reviews in each period \cite{amazon4u-voc-methods}. The list ranks topics by the increase in percentage points, with current matching-review count as the next sort key. The most affected products in this view are ordered by matching-review volume. These rules help staff choose where to read, but the minimum count is not a significance test and a topic match does not establish a cause.
+
+\subsection{What the keywords miss or include}
+
+A five-star review titled ``Great Strings'' describes Les Paul strings as ``durable.'' It matches the durability rule and enters the denominator even though it praises the strings. A one-star review titled ``Snapped Strings...'' says three strings snapped during restringing. It has no durability tag. The rule includes ``broke'' and ``broken'' but not ``snapped.'' Staff can find the comment with a text search even though it contributes nothing to the durability topic total \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+A reviewer may discuss both sound and packaging in one comment. That review contributes once to each matched topic, but only once to the overall review count. Adding topic totals would count some reviews more than once. Likewise, a low rating on a tagged review does not prove that the topic prompted the rating. Staff need to read what the reviewer said about that part of the purchase \cite{amazon4u-voc-methods,pontiki2014}.
+
+\section{Training and evaluation boundaries}
+
+The recommendation graph uses training interactions and approved facts about training products. It does not add validation or test pairs as graph edges. On validation, the evaluator ranks eligible products seen in training after excluding the user's training items. For the rating predictor, each history contains only training ratings with timestamps strictly earlier than the target. The predictor estimates a rating for a specified product; it does not evaluate a full ranked catalog. The later model chapters explain these procedures separately because the tasks, candidates, and metrics differ.
+
+The review dashboard does not use either model to infer what reviewers felt about a topic. It compares recorded feedback and lets staff check the source comments. The Preferences workflow needs a different source: a shopper's recorded interactions linked to facts about products. Chapter~\ref{ch:knowledge-graph} explains how those links are built without bringing held-out interactions into training.
+
+\chapter{Building the knowledge graph}\label{ch:knowledge-graph}
+
+Two guitars can share a brand or a product type even if few of the same users have rated both. The knowledge graph makes these relationships explicit by representing entities and their typed relationships \cite{hogan2021}. It starts with the observed user--product interactions from the training split and adds product facts from catalog metadata. This chapter explains how those two sources become a graph, which facts are retained for recommendation, and what the build checks can verify. The graph supplies product context. It does not tell the Voice of Customer dashboard whether a reviewer liked a product or whether ratings changed over time.
+
+\section{From training rows to interaction edges}
+
+The builder first identifies the users and products in each category's training split. A user node represents a \texttt{user\_id}; a product node represents a \texttt{parent\_asin}. In the all-ratings comparison, every training row supplies a \texttt{rated} edge from its user to its product. The graph used by the recommender also has a reverse edge so it can follow the link from the product back to the user. The star value does not weight these edges. Validation and test interactions never supply training links. Each category has its own graph, so a training interaction in one category does not become a history event in another \cite{amazon4u-graph-builds,amazon4u-gnn-design}.
+
+The builder joins metadata to training products by \texttt{parent\_asin}. It does not add products simply because a listing exists in the catalog. Conversely, a product with no usable metadata still keeps its observed interaction links. The training rows determine which products are in scope; the metadata determines which additional facts can be attached to them.
+
+\subsection{Which products can enter the graph?}
+
+The training catalog sets the product boundary before the build looks for facts. A listing with metadata but no training interaction does not become a candidate merely because it shares a name or category with a training product. A training product with missing metadata stays in the graph, but can receive messages only along the links available to it. This separates two questions: whether the model can learn a representation for a product, and whether catalog facts give that representation extra context.
+
+The same boundary applies to the interaction edges. A held-out interaction does not create an edge, even if both its shopper and its product already exist in the graph. Otherwise the graph could tell the model which pair the evaluator is about to ask it to rank. The rule controls which interactions enter training. It does not turn the catalog metadata into a dated snapshot of what shoppers saw at the time of each rating \cite{amazon4u-graph-builds,amazon4u-gnn-design,ji2023}.
+
+\section{From listing fields to reusable facts}
+
+The builder records a fact as a product, a relation, and a value. When two products share a resolved value, they can link to the same fact node rather than receiving a separate product-to-product link. The build records document the extraction rules and the differences across the three categories \cite{amazon4u-graph-builds}.
+
+\begin{description}
+\item[Category.] Each product attaches directly to its deepest recorded category path. The graph links that path to its parent. For example, a listing under \emph{Solid Body} can reach \emph{Electric Guitars} through the hierarchy without receiving a second direct product-category link. The full path distinguishes categories with the same leaf name in different branches.
+\item[Brand.] The builder prefers an explicit brand from the listing details and uses the store name as a fallback when no usable brand is present. It normalizes names and resolves variants under category-specific rules. A store fallback is an inference from the listing, not independent evidence of the manufacturer. The Sports and Outdoors build uses reviewed aliases for merges between distinct labels.
+\item[Attribute.] The builder takes values from selected listing fields, normalizes them, and retains a value only if it occurs for at least five training products. It distinguishes, for example, a color value from a material value. A product can have multiple attributes or none.
+\item[Instrument family.] In Musical Instruments only, category rules can identify a product as an instrument in a family. Approved phrases in the title or compatibility field can also indicate that a product serves a family. A guitar strap can serve guitars without being a guitar. A family link does not establish compatibility with a specific model.
+\end{description}
+
+The build does not use review text, average listing rating, rating count, bestseller rank, or the \texttt{bought\_together} field as facts. A title phrase used to create a family or series relation is an input to the extraction rule, not a text embedding supplied to the recommender.
+
+\subsection{Why the graph keeps only one direct category link}
+
+The earlier Musical Instruments graph attached products directly to several levels of the category tree. This gave a broad category such as Musical Instruments a direct link to 96.6\% of training products. That category connects many listings, but it gives the model little help distinguishing a guitar from a strap. Round 8 instead attaches a product to its deepest recorded category and connects the categories to their parents. The broadest links are still reachable along the tree, but they no longer all enter the same product update as direct links \cite{amazon4u-graph-builds}.
+
+The largest round 8 category by direct product links was Straps, with 2.7\% of training products. That reduction concerns direct links. It does not mean broad branches became small or the graph lost the hierarchy. A product can still reach a common ancestor of two categories, but it takes more links to get there. This is a choice about what counts as a close neighbour, not a claim that the new hierarchy by itself improves ranking \cite{amazon4u-graph-builds}.
+
+\subsection{When two brand labels should share a node}
+
+Cleaning a brand label and deciding that two labels name the same brand are different operations. Removing a role note such as ``(Author)'' from a label can leave the name intact. Merging substantially different names requires evidence that they identify the same brand. The Musical Instruments build also found that keeping the most common label after merging could give a parent brand the name of one of its product lines. The revised rule kept the shorter base name for those prefix merges, so the whole group was not named after a specialized line \cite{amazon4u-graph-builds}.
+
+Sports and Outdoors used a more conservative policy for distinct labels. It reviewed likely aliases against the listing's title, brand, or store fields. For example, the review did not merge National and National Products: the saved store fields pointed to National Hardware and National Products. Leaving an unresolved pair separate can miss some shared-brand links. Joining the wrong pair is a different error because the model can then exchange messages between unrelated products. A spelling resemblance is not enough to decide between them \cite{amazon4u-graph-builds}.
+
+\section{A real example from the Musical Instruments graph}
+
+Figure~\ref{fig:voc-kg-excerpt} traces two training products through their catalog facts. Products \texttt{B0002F75K6} and \texttt{B0002F75LA} both link to Fender. The first attaches to Electric Guitars, while the second attaches to Solid Body, a child of Electric Guitars. The products are thus connected through a shared brand and through the category hierarchy. Neither path requires inventing an interaction between a user and a product.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{figures/neo4j-excerpt.png}
+\caption{Selected facts from the Musical Instruments round 8 graph. The figure redraws six relationships returned by a read-only query of the Neo4j import. Product captions are short ASINs and category captions omit the rest of their paths. User interactions and reverse model edges are not shown.}
+\label{fig:voc-kg-excerpt}
+\end{figure}
+
+\subsection{Following one training product into the model graph}
+
+The Musical Instruments training split contains 16 ratings by distinct shoppers for \texttt{B0002F75K6}. Each contributes a link between a shopper and that product; the illustration does not need to identify individual shoppers. The same product's catalog facts include Fender, the Electric Guitars category, the color black, and six strings. The other Fender product in Figure~\ref{fig:voc-kg-excerpt} has eight training ratings and a different color and leaf category. Both products link to the shared Fender node and to the six-string attribute. Their different color links preserve the distinction between the listings \cite{amazon4u-graph-builds,hou2024}.
+
+These links represent different kinds of evidence. A shopper--product link records a rating event. A product--brand link records how a listing's brand was resolved. The reverse directions in the model let information travel both ways. They do not double the number of reviews or turn a shared brand into a rating. If the catalog had no usable brand for the first product, the model could still use its 16 training ratings and the other facts that remain.
+
+\section{Stored facts and model inputs are different}
+
+Figure~\ref{fig:kg-build-inputs} separates the round 8 catalog-facts import from the graph used for recommendation. The former is the copy inspected and checked in Neo4j. It has no shopper rating links. The model graph combines the retained catalog relations with the training interactions. A facts-only view can therefore show what a product links to in the catalog without showing who rated it. The earlier training-graph viewer used for the examples in Chapter~\ref{ch:recommender} is a different import \cite{amazon4u-graph-builds,amazon4u-shacl,amazon4u-gnn-implementation}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/kg-build-inputs.png}
+\caption{Catalog facts and training interactions enter the recommender graph separately. Neo4j inspection checks the product-fact copy; the recommender does not query Neo4j to train.}
+\label{fig:kg-build-inputs}
+\end{figure}
+
+Table~\ref{tab:voc-kg-facts} counts the rows in the three stored fact artifacts. The counts do not include user--product interactions, category parent links, or reverse edges generated during model assembly. A product may contribute more than one row. These figures describe the contents of the artifacts before model-specific filtering, not the number of products for which a fact is available.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Stored fact rows in the three category graph artifacts. A dash indicates an absent relation.}
+\label{tab:voc-kg-facts}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Fact & Musical Instruments & Toys and Games & Sports and Outdoors \\
+\midrule
+Deepest category & 23,778 & 156,273 & 152,028 \\
+Brand & 24,430 & 161,415 & 154,279 \\
+Attribute & 37,238 & 69,171 & 206,189 \\
+Is in an instrument family & 5,441 & --- & --- \\
+Serves an instrument family & 9,745 & --- & --- \\
+Series & 1,926 & --- & 2,930 \\
+Accessory for & 454 & --- & --- \\
+Has accessory & 454 & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fact-enabled recommender uses category, brand, attribute, and, where present, instrument-family links. It does not load series or accessory links for the reported comparison. The interaction-only models use none of these product facts. Ask VOC uses a separate copy of the Musical Instruments product facts. When the approved copy is available, it can report supported direct facts about a product. It does not traverse the graph to infer compatibility or use graph links to compute the historical feedback measures.
+
+\subsection{Why some facts stay outside the model}
+
+A relation can be worth documenting without being a model input. The Musical Instruments series rule initially grouped products based on a code in the title. In one reviewed example, a windscreen named a microphone it fit, which could make the two products look like members of the same series. A later rule excluded identifiers that behaved like part-number prefixes and avoided merging series across different full category paths. The hand check rose from 37 correct out of 50 in round 1 to 49 out of 50 in the later round 6 sample. Those are different samples, not paired results on the same cases. The reported recommender still leaves series links out \cite{amazon4u-graph-builds,amazon4u-gnn-implementation}.
+
+Accessory links also depend on direction. If a strap is an accessory for a guitar, the reverse statement is that the guitar has that accessory, not that the guitar is an accessory for the strap. Round 8 stored the two statements under different relation labels. A build check could verify that each approved link had one reverse counterpart. That check could not confirm that a particular strap fits every guitar model. Leaving the links out of the reported recommender keeps that comparison distinct from the question of how well accessory relationships can be extracted \cite{amazon4u-graph-builds,amazon4u-gnn-implementation}.
+
+\section{What the build checks establish}
+
+The build checks for duplicate facts and verifies that product identifiers belong to the training catalog. It also checks relation-specific rules, such as the one-to-one correspondence between the two stored directions of an accessory link in the Musical Instruments artifact. The project imported the round 8 product-fact graph into Neo4j and checked it with the W3C Shapes Constraint Language (SHACL) \cite{w3cshacl2017}. The check found no shape violations among 163,642 imported triples. The same checker reported 11 violations in a deliberately corrupted export \cite{amazon4u-shacl}. These checks give evidence about structure, not whether a particular listing claim is true.
+
+A structural check can accept an incorrect brand link if it connects a product to a node of the right type. In Toys and Games, three labels written in Japanese reduced to the same empty key under an ASCII-based comparison. The build joined two products labelled as Pokemon with one generic product and one labelled San Art under a single brand node. Another rule grouped eight unrelated products after different spellings of a missing-brand marker went unrecognized. The archived Toys and Games build used in the experiments retains those defects \cite{amazon4u-graph-builds}.
+
+Checking source listings and inspecting samples therefore complement the shape checks. A shape check asks whether the graph follows the declared rules for links. A hand check asks whether a particular link is supported. For example, the Musical Instruments build's reviewers accepted 50 of 50 sampled brand merges and 48 of 50 sampled family links. These counts describe the samples, not an audit of every product. Neither kind of check shows whether the added links improve ranking. To find out whether the facts help, the study needs to compare the same recommender with and without them. Chapter~\ref{ch:recommender} explains how the model uses those links and how the study isolates their contribution.
+
+\chapter{Building the final KG + GNN recommender}\label{ch:recommender}
+
+Chapter~\ref{ch:knowledge-graph} explains how the project builds a graph from recorded interactions and catalog facts. This chapter asks how a recommender should use that graph. A shared brand gives two products an explicit connection, but a product can also have hundreds of buyers and several other facts. If the model mixes all incoming relation types in a single average, adding a fact type can reduce the contribution of the interaction history. The final \texttt{SchemaHeteroGNN} design avoids that trade-off in its update rule: it computes the interaction message separately, then adds a mixture of fact messages. The base version establishes the comparison with and without facts. The combined version adds direct user--fact messages, two levels of attention, and a training-time neighbour cap \cite{amazon4u-gnn-design}.
+
+\section{What kind of graph does the model use?}
+
+The model uses a \emph{heterogeneous collaborative knowledge graph}. It is collaborative because the user--product links record interactions across many shoppers. It is a knowledge graph because products also link to named catalog facts. It is heterogeneous because both the nodes and the links have types. In Musical Instruments, the active node types are user, product, category path, brand, attribute, and instrument family. The Toys and Games and Sports and Outdoors model graphs do not use instrument-family nodes. The user--product part on its own is a bipartite graph: users link to products, not directly to other users. Adding catalog facts and category hierarchy links gives the model additional routes between products.
+
+The link type tells the model what a connection means. A user \emph{rated} a product, a product \emph{has a brand}, and a category \emph{is a child of} another category. These links are directed, and the model also gets their inverses so messages can travel back. The inverse of a rating link lets a product send information to a user; it is not a second rating event. Consider the Fender products in Chapter~\ref{ch:knowledge-graph}. They can exchange information through the shared brand even if their groups of buyers do not overlap. That path is distinct from the path through a shopper who rated both products. Neither path records how a reviewer felt about either item.
+
+\section{What information the recommender can use}
+
+The recommender starts with two kinds of evidence. Training interactions connect shoppers to products they have rated. Selected catalog facts connect those products to categories, brands, attributes, and, in Musical Instruments, instrument families. These links answer different questions. A rating link records something the shopper did. A shared brand describes a connection between products even when no shopper has rated both. The model combines those signals without treating a shared fact as a new interaction.
+
+The stored graph contains more relations than the recommender uses. Series and accessory links are left out of the model comparison, and validation and test interactions never enter the training graph. A link visible in the graph excerpt in Chapter~\ref{ch:knowledge-graph} illustrates a catalog relationship; the study's chosen relations determine what evidence the recommender can actually use.
+
+The no-facts comparison keeps the same training interactions but removes the catalog links. Both versions can learn that two products are related when shoppers rate them in similar patterns. Only the fact-enabled version can also connect them through a shared brand or category. That difference makes it possible to ask whether catalog facts help a recommender that already learns from shopper behaviour.
+
+\section{Research questions and comparison design}
+
+The parent project asks how the VOC dashboard helps staff investigate changes in observed reviews. The recommendation experiments answer a narrower question for the Preferences workflow: \textbf{Does catalog knowledge improve the ranking of the next recorded product, and under what conditions?} There are two parts. The first asks whether adding facts improves the \emph{same} GNN design. The second asks how graph-based methods compare with methods that rely on interactions alone. A better result against another architecture cannot, by itself, tell us that facts caused the difference.
+
+The project's research-question record and paper define three checks on how the recommendations behave \cite{amazon4u-gnn-questions,amazon4u-gnn-design}:
+\begin{enumerate}
+\item \textbf{RQ1. Familiar product types.} How often does the shortlist contain a product type the shopper has interacted with before? The analysis defines type using the deepest category path and repeats the check one level up. It compares the share of familiar types in the top ten with how often the next recorded item is of a familiar type. More repetition is not necessarily better.
+\item \textbf{RQ2. Short histories.} Does adding facts improve ranking more for shoppers with fewer training interactions? The analysis compares ranking within groups of known shoppers with three, four to five, six to nine, or at least ten recorded training interactions. It does not test new shoppers with no training history.
+\item \textbf{RQ3. Recurring brands.} Does the recommender suggest previously seen brands more often to shoppers who have already interacted with the same brand at least twice? The comparison separates that group from other shoppers and checks how often recommendations return to a seen brand or a seen product type. It tests a visible pattern in the history, not a shopper's stated brand loyalty.
+\end{enumerate}
+These three diagnostics use Musical Instruments validation. The evaluation chapter presents their results and the limits of each comparison.
+
+\section{The ranking task and its controls}
+
+The recommender scores each eligible product for a known shopper. Sorting those scores gives a shortlist after products in the user's recorded history are removed under the evaluation rules. The goal is to place the next recorded item high in that list. A high score means the model ranks an item ahead of others. It does not mean the shopper expressed positive sentiment about it, and it is not a predicted number of stars. In the all-ratings experiment, a recorded interaction counts regardless of its star rating.
+
+The comparison uses controls that answer different questions. The study's popularity baseline ranks items by training interaction counts and does not personalize \cite{amazon4u-gnn-design}. LightGCN learns from the user--product graph without catalog facts \cite{he2020lightgcn}. The KG-only baseline uses personalized PageRank \cite{jeh2003}, starting from a user's training history and following graph links without fitting embeddings \cite{amazon4u-gnn-design}. These comparisons ask how complete methods differ. To test the contribution of the facts within one design, the project trains the \texttt{SchemaHeteroGNN} base twice: once with the retained catalog relations and once on the interaction graph alone. The no-facts version learns its own embeddings. The matched comparison is available for Musical Instruments and Sports and Outdoors, not Toys and Games. Removing facts only from a fitted model would instead test how that model reacts when an input it learned to use is removed.
+
+\section{What makes a heterogeneous graph hard to use?}
+
+The model faces three problems: facts may be farther from a shopper than a rated product, nodes can have very different numbers of neighbours, and a product identifier does not describe the listing. The Neo4j views below illustrate the first two problems using excerpts from the earlier Musical Instruments training-graph viewer, not the round 8 catalog-only import shown in Chapter~\ref{ch:knowledge-graph}.
+
+\paragraph{Facts are farther away than interactions.} Users link directly to products, but a brand or category normally reaches a user through a product. In the base model that takes two message-passing layers. The fact can lose influence when a product mixes several facts and the user then averages over several products. The combined model gives facts from visible interactions a direct route to the user, while recording which product supplied each fact. Figure~\ref{fig:graph-fact-distance} shows the longer route in the base model.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/Facts are farther away than interactions.png}
+\caption{A Neo4j view of sampled training interactions with one Fender product. The stored links run from shoppers to the product and from the product to its brand. In the base model, messages can also travel in reverse: one link from the product to a shopper, two from Fender through the product.}
+\label{fig:graph-fact-distance}
+\end{figure}
+
+\paragraph{Neighbourhood sizes vary.} A popular product can have thousands of buyers, while another has only a few. A brand can link to many products, and an attribute may be missing altogether. Treating each incoming edge alike would give large neighbourhoods more say simply because they have more links. Treating each relation alike in a single average has another drawback: adding more fact types reduces the interaction message's share. The base model addresses the second problem by keeping interaction and fact messages separate. The combined model also caps graph neighbours during training and lets the model weight neighbours and fact types differently.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/Neighbourhood sizes vary.png}
+\caption{Sampled product neighbours around Fender and several category nodes in Neo4j. The samples show the kinds of links that meet at each node, not the full number of neighbours.}
+\end{figure}
+
+\paragraph{Nodes have IDs, not rich input features.} The model receives no product descriptions, images, or review text. A brand begins as an identifier, not a text description of its reputation. Earlier designs explored learned transformations for every relation and learned attention over relation types. Those choices introduced more ways to reshape the vectors or to reduce the weight of interactions. The final design instead learns the node representations and uses the graph's relation types to organize how they are combined \cite{amazon4u-gnn-design}. It still cannot score a product by reading a new listing that has no learned product representation.
+
+\section{The base model: separate interaction and fact messages}
+
+The GNN is heterogeneous because the graph distinguishes node and relation types. A user, a product, and a brand do not share an embedding row, even if they occupy the same row number in their respective tables. Each node starts from a learned 64-dimensional ID vector initialized from a zero-mean normal distribution with standard deviation 0.1. The base and combined designs learn these embedding tables without learning a separate projection matrix for each relation. The relation still matters: it determines which neighbours contribute to each message.
+
+Relation-specific aggregation is an established approach to learning from typed graphs \cite{schlichtkrull2018}. In the project's base model, each layer averages neighbours within each relation. It then averages the active non-interaction relation messages and adds that mixture to the node's own vector and its interaction message. If only brand and category messages are present, an empty attribute relation does not enter the average. A product receives its interaction message from users who rated it; a user receives it from products in their visible history. The coefficient of that message stays at one as the number of fact types changes. That is a property of the update, not a claim that the interaction vector always has the largest magnitude. The first layer sets negative components of the updated vector to zero. The second keeps the full update, and its output is used for scoring. The combined design extends this base model with direct fact messages, attention, and the training cap. The project also implements each of those options on its own, so adding all three at once is not the only comparison available \cite{amazon4u-gnn-implementation}.
+
+\section{The final model}
+
+\subsection{Give users a direct route to facts}
+
+In the base design, a brand can reach a user through a product: the brand contributes to the product's first-layer vector, and the product contributes to the user's second-layer vector. The combined model also gives the user a direct message from the fact. For each recorded training interaction, the model associates the user with the facts of the product they rated. The product stays part of the entry so the model knows which interaction supplied the fact. If three products in a user's visible history have the same brand, that brand has three entries, rather than one deduplicated link \cite{amazon4u-gnn-design}.
+
+\subsection{Hide the interaction the model is learning to score}
+
+A training batch uses observed interactions as positive targets. If the same links remain in the message-passing graph, the user and the target product can pass messages directly to each other before the model scores their pair. The combined model therefore masks every positive pair in the batch in both directions. It also hides each user--fact entry derived from those pairs. Suppose the hidden product carries the Fender brand. The model removes the Fender entry from that product and keeps any entries from other visible products. The mask removes the shortcut through the supervised interaction, not the target product or its catalog facts \cite{amazon4u-gnn-implementation}.
+
+Neighbour sampling limits the work of graph aggregation \cite{hamilton2017}. In the combined model, after masking, training keeps at most 20 randomly drawn incoming neighbours per node and graph relation for each training step. It redraws the sample at the next step and does not cap user--fact entries. This limits the number of messages a high-degree node sends into a particular computation without imposing the same limit on evaluation. For the larger Toys and Games and Sports and Outdoors runs, the trainer does not update representations for the entire graph on every step. It starts from the users, target products, and comparison products it will score, then gathers the visible incoming links needed by the two layers. This smaller graph is temporary. It is not a restriction on which products compete at evaluation. Training checks verify that the target links are absent in both directions, that direct fact entries still respect the mask, and that the cap applies per receiving node and relation \cite{amazon4u-gnn-implementation}. Figure~\ref{fig:voc-gnn-mask} shows the masking and sampling order.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/model-graph.png}
+\caption{Training graph for one step of the combined model. The highlighted user--product link is a supervised target hidden in both directions. The model also hides direct user--fact entries derived from that interaction before selecting graph neighbours. The nodes are illustrative.}
+\label{fig:voc-gnn-mask}
+\end{figure}
+
+\subsection{Weight neighbours, then mix fact types}
+
+Graph attention lets a model weight neighbours differently instead of treating them all alike \cite{velickovic2018}. The combined model applies this idea within each relation and uses a second weighting step to mix fact types \cite{amazon4u-gnn-design}. For example, when several users have rated the same guitar, the model can give more weight to the shoppers whose learned representations are closer to the guitar's representation. It does this within each relation, so interaction links and brand links are still summarized separately.
+
+The model then decides how to mix the available fact summaries. For one product, the brand may receive more weight than the category. For another, the category may receive more. The interaction summary stays separate, so adding another kind of fact does not reduce the weight given to recorded interactions in that step. This is a design choice about how the model uses the graph. It is not evidence that any particular fact improved a recommendation.
+
+Figure~\ref{fig:kg-gnn-messages} shows one product update. A summary of visible shopper messages joins the product's own representation. The catalog messages reach that same update through a different summary. In the combined model, attention first weights neighbours within each kind of link, then sets the mix of the fact summaries. It does not mix shopper interactions into that second weighting step \cite{amazon4u-gnn-design,amazon4u-gnn-implementation}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/model-propagation.png}
+\caption{The combined GNN updates each node twice. The second layer reads neighbours that already include information from the first. The lower panel shows one product update. The shopper and catalog summaries stay separate until the model adds them to the product's own representation.}
+\label{fig:kg-gnn-messages}
+\end{figure}
+
+\section{How the graph enters training}
+
+\subsection{Inputs, supervision, and outputs}
+
+The trainer receives two kinds of input. The first is the graph: identifiers for users, products, and fact nodes, together with the lists of links for each relation. For example, one list says which products link to which brands, and another says which users rated which products. These lists tell the model where messages can travel. The second input is supervision: training user--product pairs that the model should rank above sampled alternatives. A brand link is not a target to predict. The task is to rank the observed product for the shopper, not to predict missing facts in the graph.
+
+The model starts with a learned representation for each ID. In the first pass, each node gathers information from its visible neighbours. In the second pass, it gathers information from neighbours whose representations already contain some of their own surrounding context. A product's final representation can therefore carry information from both its buyers and its catalog links. The model then compares the final shopper and product representations and returns one ranking score for each pair. The saved checkpoint holds the learned starting vectors. To produce a ranking, the model combines those saved vectors with information from their neighbours in the matching graph. The checkpoint itself is neither a copy of the graph nor a list of recommendations for every shopper.
+
+\subsection{One training step, from graph to score}
+
+Consider an illustrative shopper whose training history includes a Fender guitar and a Fender item selected as a target in the current batch. The trainer compares that target with products the shopper has not rated. The following steps describe the project's sampling and training procedure \cite{amazon4u-gnn-implementation}:
+\begin{enumerate}
+\item \textbf{Choose the pairs to score.} A batch contains up to 1,024 recorded interactions. For each one, the trainer draws a comparison product uniformly from candidates outside that user's training history. It shares the pool of draws across the batch, then filters out each user's known products from that user's alternatives. An unrated product is a comparison item, not a confirmed dislike.
+\item \textbf{Hide the answer from the graph.} The trainer removes the target pair in both directions and removes the user--fact entries derived from that pair. The target product itself remains linked to the brand. The user can still receive a Fender message through their other visible product, but not through the hidden interaction itself.
+\item \textbf{Pass messages and score the pairs.} After selecting the visible neighbours, the two layers combine their messages. The model uses the resulting shopper and product representations to compute a score for the target and for the eligible alternatives.
+\item \textbf{Learn from the score comparison.} The sampled softmax loss penalizes the model when eligible alternatives score too high relative to the recorded item \cite{amazon4u-gnn-design}. The trainer uses Adam \cite{kingma2015} to update the starting vectors based on that error, including the vectors for fact nodes that contributed through the two layers. A separate penalty discourages large starting vectors for the users and products in the batch. The graph links themselves stay fixed. The model learns how to use the recorded Fender link; it does not learn that the product is made by Fender or add new facts to the catalog.
+\end{enumerate}
+
+The knowledge graph gives the model more information when it scores an observed interaction. The no-facts model can still learn from other shoppers and their products, but cannot pass messages through brands or categories. Training both versions separately tests whether access to those links improves ranking.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/kg-gnn-scores.png}
+\caption{How the graph model uses its ranking score. Training compares the target with sampled alternatives. Validation compares eligible products in the training catalog. Neither score is a star estimate.}
+\label{fig:kg-gnn-scores}
+\end{figure}
+
+\section{Selecting a checkpoint and producing a shortlist}
+
+Figure~\ref{fig:kg-gnn-scores} separates choosing a model from fitting it. Both stages score a shopper and a candidate from their representations after message passing. Training compares a recorded item with sampled alternatives and adjusts the model. Validation checks where the held-out item ranks against the eligible catalog without updating the model. A model that scores well against sampled alternatives still has to place the relevant item near the top when all eligible products compete \cite{amazon4u-gnn-implementation}.
+
+At validation, the model propagates over the full training graph without the batch mask or neighbour cap. The evaluator then scores the warm catalog, removes the user's training items, and breaks equal scores by ascending product identifier. Ranking is not limited to the sampled training alternatives. The evaluator ranks the held-out target alongside the remaining eligible products. If the target is absent from the training catalog, the warm-item evaluation cannot score it and records it as an exclusion. After each epoch, the trainer checks normalized discounted cumulative gain at ten (NDCG@10), which rewards placing the recorded target higher in the first ten positions \cite{jarvelin2002}. This is the only metric used to select the checkpoint. The earlier checkpoint is kept if the metric ties. Training stops after ten epochs without improvement or after 100 epochs \cite{amazon4u-gnn-implementation}. The evaluation chapter reports the ranking results and diagnostics separately from these selection rules.
+
+\section{Which model supplies the application list?}
+
+The final combined model is the architecture studied in this chapter, but the application's Recommendation Preferences page uses an earlier facts-enabled base checkpoint from Musical Instruments \texttt{run-19}. During offline preparation, the project verifies the checkpoint and reconstructs its training graph. The ranking process selects the demo shopper by training interaction count, scores the training catalog, excludes products already in that shopper's history, and saves the remaining order with product IDs. The recommendation export does not read validation or test rows \cite{amazon4u-gnn-implementation}.
+
+The Preferences export takes the first eight saved products and attaches estimated ratings without changing their order. Opening the saved example serves the prepared results without running the GNN or querying Neo4j. Chapter~\ref{ch:application} explains the separate on-demand workflow for a selected historical profile. It checks review coverage separately so it can link a covered product to the archive \cite{amazon4u-voc-preferences}. Neither the ranking model nor the rating predictor supplies evidence for the dashboard's historical review trends.
+
+The distinction explains why the next chapter needs a separate model. The recommender answers which products to shortlist. The rating predictor takes a shopper and one product from that list and estimates the star rating that shopper might give it.
+
+\chapter{Predicting ratings for recommended products}\label{ch:rating-prediction}
+
+The recommender in Chapter~\ref{ch:recommender} orders products by their relevance to a shopper's interaction history. It does not estimate how many stars the shopper would give each product. That distinction matters because the all-ratings recommender treats a recorded one-star interaction and a recorded five-star interaction as training links. The rating predictor uses the star values themselves. It takes one shopper and one product from the recommendation list and estimates a rating without changing the list's order.
+
+\section{Define the prediction target}
+
+The target is the recorded one- to five-star rating for a specified shopper and product. The model receives the product identifier, the user identifier, and a history of earlier product--rating pairs. It outputs one estimated rating on the same scale. The Musical Instruments benchmark provides the ratings and timestamps. The predictor does not use review text, product metadata, or graph facts \cite{amazon4u-rating-lstm}. The recommender determines which products appear on the list; the predictor scores those products independently of their rank.
+
+An estimated 4.2 stars suggests a favorable rating on the model's scale. It does not give an 84\% probability of liking the item. Even if the project defined a positive rating as four or five stars, a single point estimate would not tell us how often that threshold is crossed. The page therefore presents estimated stars, not like or dislike probabilities. It also keeps them separate from observed customer ratings in the dashboard.
+
+\section{Build a history without looking ahead}
+
+The rating experiment uses the published leave-last-out (LOO) split for Musical Instruments in Amazon Reviews 2023 \cite{hou2024}. For each shopper, the most recent interaction is held out for testing, the second most recent for validation, and earlier interactions are used for training. The project keeps these assignments unchanged.
+
+\paragraph{User overlap.} The same shopper can appear in training, validation, and test, but with different interactions. The experiment therefore asks how well the model predicts a later rating for a shopper it has seen before, not how well it handles a new shopper.
+
+\paragraph{Temporal overlap.} The split is chronological for each shopper, but there is no single cutoff date for everyone. One shopper's training interaction can occur after another shopper's test interaction, a limitation of per-user splits in offline evaluation \cite{ji2023}. To keep each prediction history from looking ahead, the model uses only the target shopper's training events with timestamps strictly earlier than the target. It keeps up to 50 events in time order, using source order to break ties between earlier events. Neither the target rating nor any validation or test event enters the history.
+
+Consider an illustrative target for product D at 12:00 UTC on 10 June. The shopper rated product A five stars on 1 June and product B two stars on 8 June. If both rows are in training, the history contains the five-star rating for A followed by the two-star rating for B. A training rating for product C at exactly 12:00 on 10 June is excluded, as is any later rating. The model receives D as the target product, not as a history event. This example also shows why row order alone cannot enforce chronology.
+
+A known user with no qualifying earlier events uses a learned empty-history vector. That case differs from a user or product the model never saw in training. The benchmark evaluates warm-start targets, and the application does not invent an estimate when a shopper or product is unsupported.
+
+\section{Encode the history and score the target}
+
+Figure~\ref{fig:rating-lstm-network} shows the rating network. Each history event combines a learned representation of the earlier product with a learned representation of the stars the shopper gave it. The long short-term memory network (LSTM) reads those events in time order. Its final state summarizes the history \cite{hochreiter1997,amazon4u-rating-lstm}.
+
+The prediction layers take that summary, the target product's learned representation, and a comparison of the two. The model also learns an overall adjustment and separate adjustments for the shopper and the target product. This lets it account for shoppers who tend to give higher or lower ratings, and for products that tend to receive them. The final step maps the output to the one- to five-star scale. When a known shopper has no qualifying earlier events, the model uses a learned empty-history representation instead of the LSTM summary \cite{amazon4u-rating-lstm}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/model-rating-lstm.png}
+\caption{Rating prediction network. Only past product and star pairs enter the LSTM. The target product enters the prediction layers separately. The network returns an estimated rating, not a recommendation rank or a probability.}
+\label{fig:rating-lstm-network}
+\end{figure}
+
+A sequence model is not automatically useful just because ratings have timestamps. To test whether order adds information, the pooled control uses the same history events but averages their embedded vectors before projecting them into the history representation. The LSTM and pooled models use the same embedding dimensions and prediction-head design and are trained separately. Global-mean and user--product bias baselines provide simpler references. The mean ignores who is rating what; the bias model accounts for users who tend to rate high or low and for products that tend to receive higher or lower ratings. The pooled control is the closer comparison for asking whether the ordered encoder adds value beyond the history contents \cite{amazon4u-rating-lstm}.
+
+\section{Train and select a checkpoint}
+
+The original experiment trains the neural models with Adam \cite{kingma2015} and mean squared error (MSE) \cite{amazon4u-rating-lstm}. MSE penalizes larger errors more heavily because it squares the difference between the estimated and observed ratings. The earlier checkpoint export selects by validation root mean squared error (RMSE). A later experiment compares MSE and Huber loss across seeds 42, 2026, and 3407, selecting epochs and the exported checkpoint by validation mean absolute error (MAE). Huber loss \cite{huber1964} with a threshold of one star behaves quadratically for small errors and grows linearly for larger errors. That makes it less sensitive than MSE to large misses during fitting. The later comparison uses only training and validation data \cite{amazon4u-rating-lstm,amazon4u-rating-comparison}.
+
+MAE reports the average absolute error in stars. RMSE is also in stars, but gives more weight to large misses \cite{hodson2022}. A checkpoint selected for MAE need not minimize RMSE. Neither metric measures the quality of a ranked shortlist or verifies that the estimate is a like or dislike probability. Chapter~\ref{ch:evaluation} reports the scores and distinguishes the validation-only comparison from the earlier benchmark test.
+
+\section{Display the estimates without changing recommendations}
+
+Fretline's staff-only Recommendation Preferences page uses an offline export. The offline preparation starts from the eight saved \texttt{run-19} recommendations, checks their order and the shopper's training history, and uses the pinned earlier MSE checkpoint to estimate stars for supported products. The later Huber checkpoint belongs to the experiment record and is not the checkpoint pinned by this export. The dashboard displays those saved estimates instead of predicting ratings when staff open the page. When a model estimate is unavailable, the page marks it as unavailable rather than substituting a score \cite{amazon4u-voc-preferences}.
+
+The page keeps the existing recommendation order and links covered products to original review evidence. Coverage means the product appears in the review extract; it does not explain why the model estimated a particular rating. That distinction sets up two kinds of evaluation: ranking and rating errors can be checked against benchmark targets, but the main VOC claim has to be checked by following a reported change back to original reviews.
+
+\chapter{Evaluation and findings}\label{ch:evaluation}
+
+The dashboard is useful when a change in ratings leads staff to evidence they can inspect. The first evaluation follows that path through a real case in the review archive. The recommendation and rating experiments answer separate questions about the Preferences page: how well the models rank the next recorded product and how close their estimated stars are to the ratings shoppers actually gave.
+
+\section{From a rise in low ratings to the reviews behind it}
+
+In the latest 90 days of the archive (9 June to 6 September 2023), 19 of the 35 reviews tagged \emph{Build quality and durability} gave one or two stars. In the preceding 90 days (11 March to 8 June), 64 of 141 tagged reviews gave one or two stars. The low-rating share rose from 45.4\% to 54.3\%, an increase of 8.9 percentage points. It was the largest rise among topics that met the dashboard's minimum count in both periods \cite{amazon4u-voc-methods,amazon4u-voc-case}. The number of low ratings actually fell, from 64 to 19. Low ratings made up a larger share of a smaller set of tagged reviews.
+
+The product breakdown gave staff a place to look. One listing, Ernie Ball Earthwood Silk Steel acoustic guitar strings (13--56 gauge), had two tagged reviews in the current period, both one star. One reviewer titled their comment ``Breakable'' and described a string snapping during tuning. The other reported breaking two strings in a week \cite{amazon4u-voc-case}. These accounts suggest a concrete issue to investigate: when the strings broke and under what conditions. Two comments cannot establish a defect rate or explain the change across all reviews tagged with the topic.
+
+A searchable review list could surface the same comments if staff already knew which product or terms to search for. Fretline's added value in this case was the starting point: the period comparison drew attention to a topic, and the product breakdown narrowed it to a listing whose comments staff could verify. The walkthrough shows how the dashboard guides an investigation, not that it saves time or leads to better decisions than a searchable list.
+
+\subsection{When a larger increase deserves less weight}
+
+The Earthwood Silk Steel listing offers a contrast within the same archive case. Restrict both periods to this listing and keep only durability-tagged reviews. The share of low ratings rises from three of four reviews to two of two. That is a 25-point increase, compared with 8.9 points across all products. But if just one of the two later reviews had not been low-rated, the later share would have been 50\% rather than 100\%, and the direction of the change would have reversed. This hypothetical calculation leaves the archived ratings unchanged. It shows how much the conclusion depends on one review \cite{amazon4u-voc-case}.
+
+Neither listing period reaches the five-review minimum for a rising issue. The default threshold keeps a large change based on a handful of reviews out of that list. It does not make the comments unimportant. Both later reviews describe breakage, and a staff member can look into those reports without saying the listing has become less durable. The trade-off is that a problem with only a few early reports can remain absent from the issue list. Staff with a specific concern still need the option to open the listing and read its comments \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+\subsection{What survives a change in scope}
+
+Keep the topic and dates but restrict the reviews to verified purchases. Table~\ref{tab:voc-measurement-worked} shows that the share still increases, but by 2.9 points instead of 8.9. The filter removes 17 reviews from the earlier period, only two of them low-rated, which raises the earlier share. It removes just one review from the later period, and that review was low-rated, which lowers the later share. The comparison still points in the same direction, but the size of the change depends on what staff include \cite{amazon4u-voc-case}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{What each view of the durability case supports. The views overlap and are not independent confirmations.}
+\label{tab:voc-case-interpretation}
+\begin{tabular}{@{}p{0.22\linewidth}p{0.37\linewidth}p{0.32\linewidth}@{}}
+\toprule
+View & Supported reading & Unsupported conclusion \\
+\midrule
+All tagged reviews & The low-rating share rose while the number of low ratings fell. & More buyers experienced breakage. \\
+Verified purchases & The direction stays the same, but the increase is smaller. & The filter shows which reports are accurate. \\
+One string listing & Both later tagged reviews give one star and describe breakage. & The listing deteriorated or explains the archive-wide change. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The verified-purchase comparison and the listing comparison reuse reviews from the archive-wide comparison. They clarify its meaning rather than replicate it (Table~\ref{tab:voc-case-interpretation}). Staff can trace a change in a defined collection of reviews and identify reports worth checking. The archive provides neither a count of units sold nor a record of how every buyer used the product. It is therefore possible to find a credible reason to look into breakage without knowing how common it was or what caused it.
+
+\section{When catalog facts helped recommendation}
+
+The clearest test of catalog facts compares the same base GNN trained with and without them. Table~\ref{tab:ranking-findings} reports test NDCG@10 for the all-ratings condition. Higher values mean the model placed the next recorded product nearer the top of the list. The learned scores are means across three training seeds. Musical Instruments reuses a previously examined test split, so it is not fresh confirmation \cite{amazon4u-ranking-results}.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrr}
+\hline
+Model & Musical Instruments & Sports and Outdoors & Toys and Games \\
+\hline
+Base GNN without facts & 0.02597 & 0.00926 & --- \\
+Base GNN with facts & 0.02625 & 0.01008 & --- \\
+Combined GNN & 0.02609 & 0.01018 & 0.01281 \\
+LightGCN & 0.02639 & 0.00898 & 0.01327 \\
+\hline
+\end{tabular}
+\caption{Test NDCG@10 for the matched fact comparison and two reference models. Dashes indicate that no matched base comparison was run for Toys and Games.}
+\label{tab:ranking-findings}
+\end{table}
+
+In Sports and Outdoors, adding facts raised the base model's score by 0.00082, with a paired 95\% interval from 0.00067 to 0.00096. In Musical Instruments, the difference was 0.00028, and the interval crossed zero. The combined model scored above LightGCN in Sports and Outdoors, slightly below it in Toys and Games, and had no clear advantage in Musical Instruments. The Toys and Games comparison cannot isolate the effect of facts because it lacks the matched no-facts model. In Musical Instruments, personalized PageRank with catalog facts scored above popularity (0.02367 compared with 0.01334), but below LightGCN. These comparisons show that facts helped in one matched setting; they do not show that the more elaborate model should replace the simpler alternatives everywhere \cite{amazon4u-ranking-results}.
+
+\subsection{Answers to the three recommendation research questions}
+
+These diagnostics use Musical Instruments validation data. They explain how the rankings behaved, rather than providing additional test results \cite{amazon4u-gnn-design,amazon4u-gnn-questions}.
+
+\paragraph{RQ1. Do the shortlists return to familiar product types?} Yes, and adding facts made this more common. At the deepest category level, familiar types made up 39.7\% of the base model's top-ten items with facts, compared with 25.1\% without facts and 21.5\% of recorded next items. The shortlist became more familiar, but also repeated familiar types more often than shoppers chose them next.
+
+\paragraph{RQ2. Do facts help shoppers with short histories more?} The study did not find evidence that they do. In the reported comparison, gains were smaller for shoppers with three to five training interactions than for those with at least ten. The analysis used one training seed and did not directly test the difference between groups. It says nothing about new shoppers with no history.
+
+\paragraph{RQ3. Do facts help distinguish repeat-brand shoppers?} Not in this comparison. Among shoppers with a repeated brand in their history, the base model with facts recommended a previously seen brand 37.8\% of the time, compared with 18.4\% for other shoppers. LightGCN, without catalog facts, showed a similar relative difference (23.6\% versus 11.3\%). Facts raised the share of familiar brands for both groups rather than sharpening the distinction.
+
+\section{What improved rating estimates}
+
+In the original Musical Instruments rating test, the LSTM's mean RMSE across three seeds was 1.091 stars. It improved on the pooled-history model by about 0.003 stars in RMSE, with all three paired runs favouring the LSTM. Keeping the order of earlier ratings helped in this comparison, but the difference was too small to imply a noticeable improvement on the Preferences page \cite{amazon4u-rating-order-results}.
+
+In the later loss comparison, mean validation MAE fell from 0.691 stars with MSE training to 0.638 with Huber training. Huber reduced MAE in all three paired runs. It did not consistently reduce RMSE, so the gain was specific to the chosen error measure. The comparison did not use the test split, and the Preferences page still displays estimates from the earlier MSE checkpoint without changing the saved recommendation order \cite{amazon4u-rating-comparison,amazon4u-voc-preferences}.
+
+\section{What the evaluation establishes}
+
+Chapter 2 set out four requirements for the dashboard. The evidence for them comes from different places. The durability case checks what can be recovered from the archive. The application screens show how that evidence is presented. The model benchmarks measure ranking and rating accuracy under their own evaluation rules. None of these is a study of how staff use the application at work. Keeping the evidence separate matters because a result can support one requirement without saying anything about another. A lower rating error, for example, does not make an archive trend more reliable.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Evidence for the four dashboard requirements in Chapter 2.}
+\label{tab:voc-requirement-evidence}
+\begin{tabular}{@{}p{0.22\linewidth}p{0.37\linewidth}p{0.32\linewidth}@{}}
+\toprule
+Requirement & Evidence in this essay & What remains unestablished \\
+\midrule
+Compare periods & The durability case recovers the counts and low-rating shares for two adjacent windows. & Whether staff interpret every view or filter correctly. \\
+Identify topics and products & The issue list directs attention to durability, and the product breakdown makes the string listing visible. & Whether the list finds all important problems or prioritizes them well. \\
+Keep original evidence reachable & The two string reviews show what can be checked against a summary. Chapter~\ref{ch:application} shows how the application links to comments. & Whether staff follow the links in practice or verify optional assistant answers. \\
+Separate feedback from estimates & Preferences shows predictions alongside a saved ranking. The model results are reported separately from archive measures. & Whether readers consistently distinguish a predicted rating from an observed one. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparing periods: the counts change the reading}
+
+The most direct check is whether the numbers support the statement made about them. Both durability windows contain 90 days and use the same topic rules. In that comparison, the share of low ratings rises from 45.4\% to 54.3\%, while their count falls from 64 to 19. The two measures give different answers because the total number of tagged reviews also falls. Reporting the percentage on its own would leave out that change in volume. Showing the count and denominator beside the share lets the reader check that the result means ``low ratings made up a larger share,'' not ``more low ratings were posted'' \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+The check is specific to those dates and that scope. It does not validate all date selections or prove that the later window represents a lasting change. The implementation also provides weekly and monthly views, but the figures above come from the period totals, not from an evaluation of how well people read those views. Equal-length windows make the time span comparable; they do not ensure that the same products were reviewed or that the shoppers in the two periods had similar experiences. Even a reader who interprets the percentages correctly should not treat the difference as a change in the rate of breakage among buyers.
+
+\subsection{Finding topics and products: a lead, not a diagnosis}
+
+The issue list addresses a practical question: where should staff start when they do not already know what to search for? In the documented case, the durability topic had the largest increase in low-rating share among eligible topics. That gives staff a reason to open it, but the ordering is only an ordering of changes among tagged reviews. It does not rank the true severity of product problems. A topic with more severe reports but fewer matching reviews could be absent. A common topic could rise because the mix of listings or comments changed, even if the products did not \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+The product breakdown narrows the reading task. Finding two one-star reports on the same string listing makes a focused question possible: under what conditions did the strings break? It does not identify that listing as the cause of the topic-wide rise. The listing contributed two of the later window's 19 low-rated durability reviews, and it had only two tagged reviews in all in that window. This makes it a useful example of the difference between a lead and an explanation. The application can point to a listing whose reports deserve a look without claiming that the listing accounts for the pattern across the archive.
+
+There is also no inventory of every relevant complaint against which to check the issue list. The missed ``Snapped Strings...'' example in Chapter~\ref{ch:data-and-measurement} shows how a relevant review can be absent from a tag, but it cannot tell us how often that happens. The case supports the claim that the dashboard can surface a topic and relevant listings. It does not establish the coverage or accuracy of the topic rules across the full archive.
+
+\subsection{Returning to the evidence: what the comments add}
+
+The two original comments support a statement the chart cannot make: reviewers reported specific episodes of strings breaking. One account places the break during tuning. The other describes two breakages within a week. Reading the accounts adds detail, but it does not establish whether both reviewers encountered the same fault, whether the strings were installed in the same way, or whether other buyers had the same experience. The useful outcome is a more specific question for staff, not a stronger claim than the reviews can support \cite{amazon4u-voc-case}.
+
+This is where Chapter~\ref{ch:application}'s comparison with a searchable list matters. If staff already know the listing and a useful search term, both routes can expose the same comments. The dashboard adds a way to start from a change in the aggregate and retain the context of the period and topic when opening the supporting reviews. The walkthrough documents that route using the archived case and existing screens. It does not measure how often people follow it, how long it takes, or whether they reach a better decision. The same limit applies to the optional Ask VOC assistant: the design allows staff to inspect cited evidence, but this case does not measure whether they do so or how reliably the assistant answers other questions \cite{amazon4u-voc-methods,amazon4u-ask-voc}.
+
+\subsection{Keeping observed ratings and model outputs separate}
+
+The Preferences workflow uses two different outputs. The recommender produces an ordering of candidate products. The rating model produces an estimated star value for a supported shopper--product pair. The benchmark for the first asks where the shopper's next recorded item appears in a candidate list. The benchmark for the second compares an estimated rating with an observed one. Neither benchmark measures whether a dashboard topic is correct or whether a reported product fault exists \cite{amazon4u-ranking-results,amazon4u-rating-order-results}.
+
+The requirement is therefore supported in two ways. The implementation keeps the shortlist and predicted stars in the Preferences workflow without adding them to the historical review measures. The essay reports their performance against model-specific targets rather than using those scores as evidence about the durability case. This shows that the outputs are kept separate in the system and in the analysis. It does not establish that every reader of the interface will understand the distinction, especially when estimated stars and archived product ratings use the same one-to-five scale \cite{amazon4u-voc-preferences}.
+
+Table~\ref{tab:voc-requirement-evidence} summarizes the boundary of the evaluation. The strongest claim is that the dashboard makes an archive finding traceable: the reader can check the counts, narrow to a listing, and inspect what its reviewers wrote. The evidence is weaker for claims about how staff respond to that information. The evaluation supports the availability of the investigation route, not its effect on staff time, judgment, or product decisions.
+
+\section{Answer to the project's main research question}
+
+The dashboard helps staff trace a change in rating-based feedback by showing the share alongside its review count, then letting staff narrow the comparison to a topic, a product, and the original comments. In the durability case, that sequence showed why a higher share did not mean more complaints and led to two specific reports of strings breaking. The dashboard helps staff decide what to investigate; it does not establish why the share changed, whether the reports represent all shoppers, or whether staff make better decisions with it. The ranking and rating experiments evaluate the separate Preferences workflow, not the dashboard's historical findings.
+
+\chapter{Using Fretline in practice}\label{ch:application}
+
+The durability case in Chapter~\ref{ch:evaluation} linked a change in ratings to two original reviews. This chapter shows where staff select the dates, open a topic, and find the reviews for a product in Fretline Customer Insights. The shopping website is a separate demonstration.
+
+\section{System architecture}
+
+Figure~\ref{fig:voc-system-architecture} shows how the staff workspace gets its information. The VOC service checks staff access and reads the archive to compute summaries and retrieve original comments. Ask VOC is optional and can use checked catalog facts alongside retrieved review evidence. Saved recommendation ranks and estimated stars reach the Preferences view through a separate path; they do not feed the dashboard's historical measures \cite{amazon4u-voc-methods,amazon4u-ask-voc,amazon4u-voc-preferences}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/voc-system-architecture.png}
+\caption{VOC system architecture at runtime. The central path connects staff to the review archive. Dashed arrows mark the optional Ask VOC connections. The diagram separates saved recommendations and rating estimates from observed reviews.}
+\label{fig:voc-system-architecture}
+\end{figure}
+
+\section{Technologies and tools}\label{sec:voc-technologies}
+
+Table~\ref{tab:voc-technologies} lists the technologies used to build Fretline Customer Insights, integrate the trained models, and prepare the supporting research. It distinguishes tools the dashboard uses during a staff session from tools used only for research or documentation \cite{amazon4u-voc-methods,amazon4u-ask-voc,amazon4u-voc-preferences,amazon4u-gnn-implementation,amazon4u-shacl}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Technologies used in the VOC system and its supporting work.}
+\label{tab:voc-technologies}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.23\linewidth}p{0.52\linewidth}@{}}
+\toprule
+\textbf{Area} & \textbf{Technology or tool} & \textbf{Role in the project} \\
+\midrule
+Staff interface & React, TypeScript & Build the dashboard, investigation views, and model-results displays. \\
+Frontend build & Vite & Bundles the browser application. \\
+Backend service & Python, FastAPI, Uvicorn & Serves staff requests and retrieves review summaries, original comments, and recommendation results. \\
+Review storage & SQLite & Stores historical ratings, comments, and topic matches queried by the dashboard. \\
+Model training and use & PyTorch & Trains the KG + GNN and rating LSTM. Loads the trained models for on-demand profile scoring; the saved example already contains their outputs. \\
+Graph preparation & Apache Parquet, PyArrow & Store and read the product-fact tables used to assemble the recommender graph. \\
+Graph inspection & Neo4j, SHACL & Inspect graph facts and check their structure during research. Neo4j is not required to run the VOC dashboard. \\
+Optional assistant & ChatGPT & Answers staff questions using retrieved evidence when enabled. The dashboard works without it. \\
+Documentation & draw.io & Produces the editable system architecture and model integration diagrams in this chapter. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Compare two periods in Overview}
+
+Staff start on \emph{Overview} and choose the dates they want to investigate. The page compares that period with the preceding period of the same length and displays review counts alongside the ratings. Staff can check whether low ratings became more common as a share, a count, or both. In the durability case, the share rose and the count fell. The \emph{Rising issues} list then gives staff a topic to open. Figure~\ref{fig:voc-overview} shows where staff can compare the counts and open the reviews for either period \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/voc-overview.png}
+\caption{Overview screenshot showing the Rising issues table and summary cards. Staff can compare the counts behind the shares and open matching reviews using the Current and Previous links. The screenshot uses a longer date range than the durability case.}
+\label{fig:voc-overview}
+\end{figure}
+
+\FloatBarrier
+\section{Narrow the issue to products and original reviews}
+
+Opening a rising issue brings up its \emph{Issue detail} page. Staff can see the two date ranges, the number of low ratings out of the tagged reviews in each period, and the products with matching reviews. In the setup-instructions example in Figure~\ref{fig:voc-issue-detail}, staff can open the reviews for either period or select a product \cite{amazon4u-voc-methods}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/voc-issue-detail.png}
+\caption{Fretline's Issue detail screen. The period cards show the number and share of low ratings among tagged reviews. The links open reviews for either period or take staff to a product investigation. This screenshot shows a setup-instructions example, not the durability case in Chapter~\ref{ch:evaluation}.}
+\label{fig:voc-issue-detail}
+\end{figure}
+
+The product investigation view shows a listing's review count, star distribution, and most-mentioned topics for the selected dates (Figure~\ref{fig:voc-product-investigation}). Staff can use the \emph{Feedback Explorer} to inspect original comments, compare periods, or broaden the view beyond low-star reviews. In Figure~\ref{fig:voc-feedback-explorer}, one three-star review calls a tuner ``cheap'' and says it ``fell apart.'' The dashboard tags it for both price and durability. In the guitar-string case, the durability tag alone does not tell staff when the strings broke. Reading the comments lets staff check whether reviewers describe breakage during tuning or after use \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/voc-product-investigation.png}
+\caption{Product investigation screenshot for Ernie Ball Mondo Slinky strings, the listing shown in Figure~\ref{fig:voc-issue-detail}. Staff can see the review count, rating breakdown, and most-mentioned topics for the selected dates.}
+\label{fig:voc-product-investigation}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/voc-feedback-explorer.png}
+\caption{Feedback Explorer screenshot for a separate guitar accessories kit. Highlighted words show why the review matched the price and durability tags. The three-star rating and the original comment remain visible.}
+\label{fig:voc-feedback-explorer}
+\end{figure}
+
+\FloatBarrier
+\section{What the dashboard adds to a searchable list}
+
+This walkthrough reconstructs two ways to investigate the durability case in Chapter~\ref{ch:evaluation}. It uses the archived counts and comments. Figures~\ref{fig:voc-overview}, \ref{fig:voc-issue-detail}, and \ref{fig:voc-product-investigation} show the screens used in the walkthrough with other selections. It is not a timed test or an observation of staff. The question for both routes is the same: once durability-tagged reviews become more negative as a share, which listings are worth looking at, and what do the reviewers actually say?
+
+\subsection{Starting with the comments}
+
+A staff member who already knows the Earthwood Silk Steel listing can select it, choose the later dates, and read the low-star comments. A term such as ``Breakable'' can help locate one of the reports by title. The original comment supplies a detail neither the star rating nor the tag gives: the string snapped while the reviewer was tuning it. The list is sufficient for the narrow question of whether a particular listing has a report worth reading \cite{amazon4u-voc-methods,amazon4u-voc-case}.
+
+The same approach does not explain why staff should look at that listing in the first place. Across the archive, a search for ``broke'' can miss a review that says ``snapped,'' while a search for ``durable'' can return praise. To reconstruct the period comparison from the list, staff would need to keep the same match rule across both windows. They would have to tally all matching reviews for each period as well as the one- and two-star reviews. Counting only complaints would not recover the dashboard's percentages.
+
+\subsection{Starting with the period comparison}
+
+On Overview, staff define the periods before narrowing to a listing. The rising-issue entry gives them a topic to open. The first check is whether the counts support the story suggested by the percentages. In this case the later share is higher, but there are fewer low ratings in the later period. That rules out the reading that the archive contains more low-rated durability reviews in the current window \cite{amazon4u-voc-case}.
+
+Issue detail supplies the listings with matching reviews and links to the comments for each period. Staff can follow the later reviews to the string listing, read the two reports, and formulate a question about breakage instead of treating the percentage as a diagnosis. If they then broaden the search, the added comments can be relevant without belonging to the original calculation. For example, a review found by searching for ``snapped'' but not tagged for durability can inform the product investigation without changing the reported share for tagged reviews.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Two routes through the same archived case. This compares what the interfaces show, not how quickly staff use them.}
+\label{tab:voc-workflow-comparison}
+\begin{tabular}{@{}p{0.22\linewidth}p{0.34\linewidth}p{0.35\linewidth}@{}}
+\toprule
+Staff question & Searchable list & Dashboard comparison \\
+\midrule
+Where should I look? & Start from a known listing, word, or rating. & Start from a topic that meets the count threshold and open its product breakdown. \\
+Did the share rise, or only the count? & Keep the same scope and tally the matching reviews in both periods. & Read counts and shares together for both periods. \\
+What happened? & Read the original comment. & Follow the link to the same comment. \\
+Could the tag have missed a report? & Search for different words without requiring the tag. & Return to the list and broaden the search. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Neither route replaces the other (Table~\ref{tab:voc-workflow-comparison}). A known listing or phrase makes direct search a sensible first step. When the starting point is a change in ratings, the dashboard supplies a comparable count and a path to the relevant comments. The existing screenshots show how these screens work with other selections; they are not captures of the exact 90-day comparison. The counts and comments used here are from the archived case, not a new application run.
+
+\section{Use Ask VOC without replacing the evidence}
+
+\emph{Ask VOC} is an optional, read-only assistant. Staff can ask a question about the active dashboard scope, such as which products appear in reviews for a selected issue. Answers cite the retrieved counts, review excerpts, or supported catalog facts so staff can check what the answer is based on. The assistant does not replace the underlying review views or establish a cause for a change. The dashboard works without it. When enabled, the external service receives the question, dashboard context, and selected evidence; staff can leave it disabled and use the same investigation screens \cite{amazon4u-ask-voc}.
+
+\section{Customers: From rating history to a shortlist}\label{sec:voc-model-integration}
+
+\emph{Customers} changes the unit of investigation. Overview starts with feedback across a set of reviews; Customers starts with one anonymized shopper from the historical dataset, not a Fretline account. Staff can use the directory to open a profile, inspect its recorded rating history, and see which products the system would shortlist for that shopper. The history is observed. The shortlist and estimated stars are model outputs, not new customer feedback \cite{amazon4u-voc-preferences}.
+
+The facts-enabled KG + GNN ranks eligible products the shopper has not already rated and keeps the first eight. The separately trained rating LSTM uses the shopper's earlier ratings and each target product to add a star estimate without changing that order. As Figure~\ref{fig:voc-model-integration} shows, only the product identifiers pass from the ranking step to the rating step. Neither the GNN score nor the estimated stars are probabilities \cite{amazon4u-gnn-implementation,amazon4u-voc-preferences}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/voc-model-integration.png}
+\caption{Model integration in the staff workspace. The recommender supplies products and rank, the rating model adds estimated stars, and VOC matches archived evidence by product. The dashed arrow marks the separate review lookup, not an input to either model.}
+\label{fig:voc-model-integration}
+\end{figure}
+\FloatBarrier
+
+The two cropped profiles show how the same screen can present different outputs. Figure~\ref{fig:voc-customer-no-clear-signal} shows eight ranked products but no estimate above or below the thresholds for a clear preference. Figure~\ref{fig:voc-customer-expected-like} shows eight estimates at or above four stars, so all eight have the interface label ``Expected to like.'' That label is a rule applied to the estimate, not an observed opinion. An \emph{Investigate reviews} link appears where the archive contains matching product reviews. Those reviews are from other customers and are not evidence of what the selected shopper thought \cite{amazon4u-voc-methods,amazon4u-voc-preferences}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{figures/voc-customer-no-clear-signal.png}
+\caption{Customers profile with eight ranked products and eight estimates labelled ``No clear signal.'' The last column shows which products link to archived reviews from other customers.}
+\label{fig:voc-customer-no-clear-signal}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{figures/voc-customer-expected-like.png}
+\caption{A second Customers profile. All eight estimates meet the threshold for ``Expected to like,'' but none of the listed products has review coverage in this extract.}
+\label{fig:voc-customer-expected-like}
+\end{figure}
+
+Fretline uses the earlier Musical Instruments GNN with catalog facts and the earlier MSE-trained LSTM, not the later combined GNN or Huber checkpoint. The saved example displays prepared results; another supported profile can use the trained models on demand. Neither route retrains the models or uses held-out ratings as input. Staff can use Overview and Feedback Explorer without running either model \cite{amazon4u-gnn-implementation,amazon4u-rating-lstm,amazon4u-voc-preferences}.
+
+\clearpage
+\section{Full-screen views}
+
+Figures~\ref{fig:voc-overview-full}--\ref{fig:voc-product-investigation-full} show the same screens without cropping. The detail figures earlier in this chapter make the numbers and headings easier to read; the full views show where those details sit in each screen.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{figures/voc-overview-full.png}
+\caption{Full Overview screen. The filters and Rising issues appear above the trends, topic summaries, and product list.}
+\label{fig:voc-overview-full}
+\end{figure}
+\clearpage
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{figures/voc-issue-detail-full.png}
+\caption{Full Issue detail screen for setup instructions. The period comparison, matching product, and review excerpts appear on the same screen.}
+\label{fig:voc-issue-detail-full}
+\end{figure}
+\clearpage
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{figures/voc-product-investigation-full.png}
+\caption{Full product investigation screen for Ernie Ball Mondo Slinky strings. The product summary and rating breakdown sit above the original review list.}
+\label{fig:voc-product-investigation-full}
+\end{figure}
+
+\chapter{Conclusion}\label{ch:conclusion}
+
+Fretline Customer Insights helps staff investigate changes in rating-based feedback by keeping each summary connected to the reviews behind it. In the durability case, the higher share of low ratings could have been mistaken for more complaints. The counts showed otherwise, and the product view led to two specific reports of strings breaking. Staff could then ask when the strings broke and check the reviewers' accounts. The reports did not establish a defect.
+
+The dashboard's evidence has limits. The archive describes people who posted reviews in the selected Musical Instruments extract, not every shopper. Keyword tags indicate what a comment may mention, not how the author felt about that topic. A comparison also cannot establish whether a rise reflects a product problem, a change in which products were reviewed, or a shift in who chose to leave feedback \cite{hu2017,pontiki2014,amazon4u-voc-methods}. The recommender orders candidate products, and the rating model estimates stars. Both support the separate Preferences view. Their benchmark results cannot validate a historical trend or explain why a customer gave a rating.
+
+\begin{thebibliography}{99}
+\bibitem{alium-voc}
+Alium Research. \emph{What Voice-of-Customer Buyers Wish They'd Known Before They Signed}.
+\url{https://www.alium.io/research/what-voc-buyers-wish-they-knew}.
+
+\bibitem{qualtrics-voc}
+Qualtrics. \emph{Voice of customer analytics}.
+\url{https://www.qualtrics.com/articles/customer-experience/voice-of-customer-analytics/}.
+
+\bibitem{pontiki2014}
+Maria Pontiki et al. 2014. \emph{SemEval-2014 Task 4: Aspect Based Sentiment Analysis}.
+Proceedings of SemEval. \url{https://aclanthology.org/S14-2004/}.
+
+\bibitem{keung2020}
+Phillip Keung, Yichao Lu, György Szarvas, and Noah A. Smith. 2020.
+\emph{The Multilingual Amazon Reviews Corpus}.
+Proceedings of EMNLP. \url{https://aclanthology.org/2020.emnlp-main.369/}.
+
+\bibitem{hou2024}
+Yupeng Hou et al. 2024. \emph{Bridging Language and Items for Retrieval and Recommendation}.
+\url{https://arxiv.org/abs/2403.03952}.
+Dataset documentation: \url{https://amazon-reviews-2023.github.io/}.
+
+\bibitem{amazon4u-graph-builds}
+Amazon4U. 2026. \emph{Knowledge graph build records for Musical Instruments, Toys and Games, and Sports and Outdoors}. Internal project documentation.
+
+\bibitem{amazon4u-shacl}
+Amazon4U. 2026. \emph{SHACL check of the v3.0.0 graph}. Internal project report.
+
+\bibitem{amazon4u-gnn-design}
+Amazon4U. \emph{SchemaHeteroGNN model and training method}. Project research paper, Model and Experiments sections.
+
+\bibitem{amazon4u-gnn-implementation}
+Amazon4U. \emph{Graph recommender implementation and checks}. Internal implementation and verification records.
+
+\bibitem{amazon4u-gnn-questions}
+Amazon4U. \emph{Research questions: decisions and evidence}. Internal study protocol notes.
+
+\bibitem{he2020lightgcn}
+Xiangnan He et al. 2020. \emph{LightGCN: Simplifying and Powering Graph Convolution Network for Recommendation}. \url{https://arxiv.org/abs/2002.02126}.
+
+\bibitem{amazon4u-voc-preferences}
+Amazon4U. \emph{Fretline VOC dashboard: Recommendation-preference estimates}. Internal application documentation.
+
+\bibitem{amazon4u-rating-lstm}
+Amazon4U. \emph{Amazon rating prediction with an LSTM}. Internal experiment documentation.
+
+\bibitem{amazon4u-rating-comparison}
+Amazon4U. 2026. \emph{Musical Instruments rating-prediction loss comparison}. Internal validation report, 11 December 2026.
+
+\bibitem{amazon4u-ask-voc}
+Amazon4U. \emph{Fretline VOC dashboard: Ask VOC scope, evidence, and sign-in}. Internal application documentation.
+
+\bibitem{amazon4u-voc-case}
+Amazon4U. \emph{Fretline Musical Instruments review archive: Coverage, topic examples, and durability case}. Author's read-only analysis of the Amazon Reviews 2023 dashboard extract, including the periods 11 March--8 June and 9 June--6 September 2023.
+
+\bibitem{amazon4u-ranking-results}
+Amazon4U. \emph{Final KG v3 ranking evaluation: All-ratings test results and paired comparisons}. Internal experiment report.
+
+\bibitem{amazon4u-rating-order-results}
+Amazon4U. 2026. \emph{Musical Instruments test comparison of ordered and pooled rating histories}. Internal experiment report.
+
+\bibitem{amazon4u-voc-methods}
+Amazon4U. \emph{Fretline VOC dashboard: Measurement and topic rules}. Internal application documentation.
+
+\bibitem{hogan2021}
+Aidan Hogan et al. 2021. \emph{Knowledge Graphs}. ACM Computing Surveys, 54(4), Article 71. \url{https://doi.org/10.1145/3447772}.
+
+\bibitem{w3cshacl2017}
+Holger Knublauch and Dimitris Kontokostas (eds.). 2017. \emph{Shapes Constraint Language (SHACL)}. W3C Recommendation. \url{https://www.w3.org/TR/shacl/}.
+
+\bibitem{jeh2003}
+Glen Jeh and Jennifer Widom. 2003. \emph{Scaling Personalized Web Search}. Proceedings of the 12th International Conference on World Wide Web. \url{https://doi.org/10.1145/775152.775191}.
+
+\bibitem{schlichtkrull2018}
+Michael Schlichtkrull et al. 2018. \emph{Modeling Relational Data with Graph Convolutional Networks}. ESWC. \url{https://arxiv.org/abs/1703.06103}.
+
+\bibitem{hamilton2017}
+William L. Hamilton, Rex Ying, and Jure Leskovec. 2017. \emph{Inductive Representation Learning on Large Graphs}. NeurIPS. \url{https://arxiv.org/abs/1706.02216}.
+
+\bibitem{velickovic2018}
+Petar Veli\v{c}kovi\'{c} et al. 2018. \emph{Graph Attention Networks}. ICLR. \url{https://openreview.net/forum?id=rJXMpikCZ}.
+
+\bibitem{kingma2015}
+Diederik P. Kingma and Jimmy Ba. 2015. \emph{Adam: A Method for Stochastic Optimization}. ICLR. \url{https://arxiv.org/abs/1412.6980}.
+
+\bibitem{jarvelin2002}
+Kalervo J\"{a}rvelin and Jaana Kek\"{a}l\"{a}inen. 2002. \emph{Cumulated Gain-Based Evaluation of IR Techniques}. ACM Transactions on Information Systems, 20(4), 422--446. \url{https://doi.org/10.1145/582415.582418}.
+
+\bibitem{ji2023}
+Yitong Ji, Aixin Sun, Jie Zhang, and Chenliang Li. 2023. \emph{A Critical Study on Data Leakage in Recommender System Offline Evaluation}. ACM Transactions on Information Systems, 41(3). \url{https://doi.org/10.1145/3569930}.
+
+\bibitem{hochreiter1997}
+Sepp Hochreiter and J\"{u}rgen Schmidhuber. 1997. \emph{Long Short-Term Memory}. Neural Computation, 9(8), 1735--1780. \url{https://doi.org/10.1162/neco.1997.9.8.1735}.
+
+\bibitem{hodson2022}
+Timothy O. Hodson. 2022. \emph{Root-Mean-Square Error (RMSE) or Mean Absolute Error (MAE): When to Use Them or Not}. Geoscientific Model Development, 15, 5481--5487. \url{https://doi.org/10.5194/gmd-15-5481-2022}.
+
+\bibitem{huber1964}
+Peter J. Huber. 1964. \emph{Robust Estimation of a Location Parameter}. Annals of Mathematical Statistics, 35(1), 73--101. \url{https://doi.org/10.1214/aoms/1177703732}.
+
+\bibitem{hu2017}
+Nan Hu, Paul A. Pavlou, and Jie Zhang. 2017.
+\emph{On Self-Selection Biases in Online Product Reviews}.
+MIS Quarterly, 41(2), 449--471. \url{https://aisel.aisnet.org/misq/vol41/iss2/8/}.
+\end{thebibliography}
+\end{document}

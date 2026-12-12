@@ -1,0 +1,75 @@
+{
+  "minimum_count": 5,
+  "topics": [
+    {
+      "id": "setup_instructions",
+      "label": "Setup instructions unclear",
+      "rules": [
+        {
+          "id": "setup_or_assembly",
+          "terms": ["setup", "set up", "assembly", "assemble", "instructions", "manual", "directions"]
+        }
+      ]
+    },
+    {
+      "id": "sound_quality",
+      "label": "Sound quality",
+      "rules": [
+        {
+          "id": "sound_or_tone",
+          "terms": ["sound", "tone", "noisy", "buzz", "hiss", "hum", "distortion", "feedback"]
+        }
+      ]
+    },
+    {
+      "id": "build_durability",
+      "label": "Build quality and durability",
+      "rules": [
+        {
+          "id": "build_or_failure",
+          "terms": ["build quality", "durable", "broke", "broken", "cracked", "stopped working", "fell apart", "cheaply made"]
+        }
+      ]
+    },
+    {
+      "id": "shipping_packaging",
+      "label": "Shipping and packaging",
+      "rules": [
+        {
+          "id": "delivery_or_package",
+          "terms": ["shipping", "delivery", "package", "packaging", "box", "arrived damaged", "arrived broken"]
+        }
+      ]
+    },
+    {
+      "id": "price_value",
+      "label": "Price and value",
+      "rules": [
+        {
+          "id": "price_or_value",
+          "terms": ["price", "expensive", "overpriced", "value", "worth it", "for the money", "cheap"]
+        }
+      ]
+    },
+    {
+      "id": "fit_compatibility",
+      "label": "Fit and compatibility",
+      "rules": [
+        {
+          "id": "fit_or_compatible",
+          "terms": ["fit", "fits", "fitting", "compatible", "compatibility", "does not fit", "doesn't fit"]
+        }
+      ]
+    },
+    {
+      "id": "missing_parts",
+      "label": "Missing parts",
+      "rules": [
+        {
+          "id": "missing_or_incomplete",
+          "terms": ["missing", "missing part", "missing parts", "not included", "came without", "incomplete"]
+        }
+      ]
+    }
+  ]
+}
