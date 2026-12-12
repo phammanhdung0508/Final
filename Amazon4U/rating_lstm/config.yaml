@@ -1,0 +1,67 @@
+dataset:
+  category: Musical_Instruments
+  data_dir: data/raw/benchmark/5core/last_out
+  input_sha256:
+    Musical_Instruments.train.csv: 57011953cb95406af0656fc273b948e03f72301ff987d75774bcf813b7ebc76c
+    Musical_Instruments.valid.csv: 0bc030c196db45d02c2f08b3b8561de6d2b7af10720f5a648a29b80c2ba8041e
+    Musical_Instruments.test.csv: f6a47056a50746e30c48ecb4f12dc8569f5857dd3edffb6bf3ea4c8e8395ef3e
+  max_history_length: 50
+  warm_start_only: true
+  rating_min: 1.0
+  rating_max: 5.0
+
+model:
+  item_embedding_dim: 64
+  rating_embedding_dim: 16
+  hidden_dim: 64
+  lstm_layers: 1
+  lstm_dropout: 0.2
+  head_hidden_dim: 128
+  head_dropout: 0.2
+  rating_min: 1.0
+  rating_max: 5.0
+  embedding_init_std: 0.02
+
+training:
+  optimizer: Adam
+  loss: MSE
+  early_stopping_metric: validation_RMSE
+  device: auto
+  torch_num_threads: 4
+  batch_size: 2048
+  epochs: 12
+  learning_rate: 0.001
+  adam_betas: [0.9, 0.999]
+  adam_epsilon: 1.0e-8
+  weight_decay: 1.0e-5
+  gradient_clip_norm: 5.0
+  early_stopping_patience: 3
+  early_stopping_min_delta: 0.0001
+  shuffle_training_targets: true
+  seeds: [42, 2026, 3407]
+
+sanity:
+  user_fraction: 0.01
+  seed: 101
+  epochs: 3
+  batch_size: 512
+
+bias:
+  l2: 10.0
+  coordinate_descent_iterations: 20
+
+evaluation:
+  batch_size: 2048
+  seed_noise_multiplier: 1.0
+  shuffle_seed_offset: 1000000
+
+kaggle:
+  owner: dungsunf
+  accelerator: NvidiaTeslaT4
+  cli_version: "2.2.5"
+  runtime_seconds: 3600
+  queue_limit_seconds: 1800
+  dataset_ready_timeout_seconds: 300
+  poll_interval_seconds: 30
+  kernel_source_max_bytes: 950000
+  quota_min_hours: 1.0
